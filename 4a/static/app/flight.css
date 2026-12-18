@@ -1,0 +1,354 @@
+/* Shared visual language for the airport journey, dialogue and review. */
+:root {
+  --ink: #202540;
+  --muted: #59647d;
+  --line: #e3e6f2;
+  --blue: #5949e9;
+  --deep: #4432c7;
+  --pale: #efedff;
+  --canvas: #f6f7fc;
+  --radius: 23px;
+}
+.toy {
+  display: inline-block;
+  flex: none;
+  width: 52px;
+  aspect-ratio: 1;
+  background: url("../media/stickers.webp") var(--x, 0%) var(--y, 0%) / 400% 300% no-repeat;
+  vertical-align: middle;
+  clip-path: inset(1%);
+}
+.toy-1, .toy-5, .toy-cards { --x: 33.3333%; }
+.toy-2, .toy-6, .toy-star { --x: 66.6667%; }
+.toy-3, .toy-7, .toy-cup { --x: 100%; }
+.toy-4, .toy-5, .toy-6, .toy-7 { --y: 50%; }
+.toy-talk, .toy-cards, .toy-star, .toy-cup { --y: 100%; }
+.top-inner { gap: clamp(24px, 5vw, 80px); min-height: 81px; }
+.brand { gap: 6px; font-size: 27px; color: #5041dc; font-weight: 900; }
+.brand .toy { width: 50px; }
+.nav-item { font-size: 16px; font-weight: 690; color: var(--muted); padding: 11px 15px; }
+.nav-item .ic { width: 19px; height: 19px; }
+.nav-item.on { background: var(--pale); color: #5241d6; font-weight: 790; }
+.guardian-link { color: var(--muted); }
+.avatar { background: #e7ecff; height: 41px; width: 41px; }
+.avatar img { height: 35px; }
+.main { padding-top: 28px; }
+.panel { box-shadow: 0 4px 11px #242a6006, 0 2px 2px #242a6005; }
+.primary {
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #4132bc;
+  font-weight: 760;
+  margin-bottom: 4px;
+}
+.primary:active { box-shadow: 0 1px 0 #4132bc; transform: translateY(3px); }
+.flight-intro, .flight-grid, .quick-links, .map-panel {
+  --space: 20px;
+  margin-bottom: var(--space);
+}
+.flight-intro, .goal-title, .map-panel h2, .trip-tag, .trip-meta, .quick-link,
+.goal-stats > div, .goal-stats dt, .talk-actions, .scene-picker a, .seat-picker {
+  display: flex;
+  align-items: center;
+}
+.flight-intro { justify-content: space-between; margin-bottom: 17px; }
+.flight-intro h1 { font-size: 34px; letter-spacing: -1.55px; }
+.date-pill { font-size: 14px; color: var(--muted); }
+.date-pill span { font-size: 12px; color: #5749ca; }
+.flight-grid { display: grid; grid-template-columns: minmax(0, 2.17fr) minmax(305px, 1fr); gap: var(--space); }
+.ride-banner {
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  min-height: 322px;
+  background: #bce8fc url("../media/wingo.webp") right center / 100% 100% no-repeat;
+  box-shadow: inset 0 0 0 1px #508cc315, 0 3px 6px #1466900b;
+}
+.ride-copy { padding: 30px 0 32px 4.6%; width: 53%; }
+.trip-tag {
+  display: inline-flex;
+  color: #264e82;
+  gap: 6px;
+  font-weight: 770;
+  font-size: 14px;
+  border-radius: 24px;
+  background: #ffffffcf;
+  padding: 6px 13px;
+}
+.trip-tag .ic { width: 17px; color: #356fc4; }
+.trip-tag span { border-left: 1px solid #c3d8ea; padding-left: 9px; margin-left: 3px; color: #23569f; }
+.ride-copy h2 { margin: 16px 0 7px; font-size: clamp(27px, 2.8vw, 36px); letter-spacing: -1.65px; font-weight: 855; color: #102a4a; }
+.ride-copy p { max-width: 76%; font-size: 16px; color: #365374; font-weight: 560; letter-spacing: -.36px; }
+.trip-meta { gap: 6px; color: #374f70; font-size: 14px; font-weight: 660; margin: 16px 0 25px; }
+.trip-meta i { width: 3px; height: 3px; border-radius: 100%; background: #668baa; margin: 0 5px; }
+.trip-meta .ic { width: 17px; height: 17px; }
+.hero-cta { gap: 12px; min-height: 55px; border-radius: 16px; padding: 13px 25px; font-size: 18px; }
+.hero-cta .ic:first-child { width: 17px; height: 17px; }
+.hero-cta .ic:first-child use[href$="#play"] { fill: currentColor; }
+.hero-cta .ic:last-child { margin-left: 10px; width: 19px; height: 19px; }
+.weekly-goal { display: flex; flex-direction: column; justify-content: space-between; padding: 21px 25px; }
+.weekly-goal h2, .map-panel h2 { font-size: 21px; letter-spacing: -.8px; font-weight: 795; }
+.goal-title .toy { width: 42px; margin-left: -4px; margin-right: 8px; }
+.goal-count, .map-count { font-size: 15px; color: #707891; font-weight: 680; }
+.goal-count { margin-left: auto; }
+.goal-count b, .map-count b { font-size: 19px; font-weight: 830; color: var(--blue); }
+.stamps {
+  padding: 0;
+  display: flex;
+  margin: 17px 0 21px;
+  justify-content: space-between;
+  list-style: none;
+}
+.stamp { display: grid; place-items: center; gap: 7px; color: #68738d; font-size: 14px; font-weight: 680; }
+.stamp > span {
+  width: 43px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f4f6fb;
+  border: 1.5px dashed #d2d8e8;
+  color: #c6cfe2;
+  display: grid;
+  place-items: center;
+}
+.stamp .ic { width: 21px; height: 21px; fill: currentColor; }
+.stamp.today { color: var(--blue); }
+.stamp.today > span { background: var(--pale); border: 2px solid #8977ff; color: #9282f5; }
+.stamp.done > span { border: 1px solid #f4db81; background: #fff6d4; }
+.stamp.done .toy { width: 35px; }
+.goal-stats { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
+.goal-stats > div { justify-content: space-between; }
+.goal-stats dt { gap: 10px; font-weight: 640; font-size: 15px; color: #4e5874; }
+.goal-stats .ic { width: 33px; height: 33px; padding: 7px; border-radius: 11px; color: #3a77df; background: #e8f2ff; }
+.goal-stats > div + div .ic { color: #0c957e; background: #dbf9ef; }
+.goal-stats dd { font-size: 21px; font-weight: 825; }
+.goal-stats small { font-size: 14px; font-weight: 600; margin-left: 4px; }
+.map-panel { padding: 23px 28px 24px; }
+.map-panel h2 { gap: 10px; }
+.map-panel h2 .ic { color: var(--blue); width: 24px; height: 24px; }
+.track {
+  --size: clamp(64px, 7vw, 88px);
+  list-style: none;
+  padding: 0;
+  margin: 23px 0 0;
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+}
+.stop, .stop > a { display: flex; flex-direction: column; align-items: center; position: relative; border-radius: 14px; }
+.stop:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--size) / 2);
+  left: calc(50% + var(--size) / 2 + 10px);
+  width: calc(100% - var(--size) - 20px);
+  border-top: 4px dotted #d0d6e7;
+}
+.stop.done::after { border-color: #67d4b1; }
+.station {
+  width: var(--size);
+  aspect-ratio: 1;
+  background: #eeedff;
+  box-shadow: inset 0 -5px 0 #3824730f;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  position: relative;
+}
+.stop:nth-child(2) .station { background: #e0f4ff; }
+.stop:nth-child(3) .station { background: #ffefd9; }
+.stop:nth-child(4) .station { background: #dbf8f1; }
+.stop:nth-child(5) .station { background: #e2edff; }
+.stop:nth-child(6) .station { background: #fff4cf; }
+.stop:nth-child(7) .station { background: #f5e7ff; }
+.stop.current .station { outline: 3px solid #7866fa; outline-offset: 3px; }
+.station .toy { width: 79%; }
+.station-index {
+  color: #636e88;
+  position: absolute;
+  bottom: -4px;
+  right: 0;
+  background: #f1f3fb;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 810;
+  display: grid;
+  place-items: center;
+}
+.station-index .ic { width: 15px; }
+.current .station-index { color: white; background: var(--blue); }
+.done .station-index { color: white; background: #13a67c; }
+.stop-name { color: #4b536e; font-size: 16px; font-weight: 680; margin-top: 15px; }
+.current .stop-name { color: var(--blue); font-weight: 810; }
+.quick-links { display: grid; grid-template-columns: repeat(2,1fr); gap: var(--space); }
+.quick-link {
+  gap: 18px;
+  height: 100%;
+  width: 100%;
+  padding: 14px 24px;
+  text-align: left;
+  border-radius: 22px;
+  background: #eeebff;
+  border: 1px solid #ded9fb;
+}
+.quick-link.flash-game { background: #dff8ef; border-color: #caeee3; }
+.quick-link .toy { width: 74px; }
+.quick-link strong { display: block; font-weight: 790; font-size: 20px; letter-spacing: -.65px; }
+.quick-link small { display: block; margin-top: 4px; font-size: 15px; color: #555879; font-weight: 530; }
+.flash-game small { color: #39645b; }
+.quick-link .ic { margin-left: auto; color: #7662e8; width: 24px; height: 24px; }
+.flash-game .ic { color: #269c84; }
+.quick-link:hover { box-shadow: inset 0 0 0 2px #4032b735; }
+.reward-star { width: 103px; }
+.reward-title { font-size: 18px; font-weight: 760; color: var(--deep); margin: 8px 0 15px; }
+.talk-intro .toy { width: 82px; }
+.talk-grid { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 2.35fr); gap: 22px; align-items: start; }
+.scene-picker { display: grid; padding: 18px; gap: 4px; }
+.scene-picker h2 { padding: 5px 10px 11px; }
+.scene-picker a { padding: 8px 14px; border-radius: 15px; font-weight: 670; gap: 12px; min-height: 52px; }
+.scene-picker .ic { width: 16px; margin-left: auto; }
+.scene-picker .toy { width: 44px; }
+.scene-picker a:hover, .seat-picker a:hover { background: #f7f8ff; }
+.scene-picker a[aria-current], .seat-picker a[aria-current] { background: var(--pale); color: var(--deep); }
+.talk-stage h2 { font-size: 25px; margin-bottom: 18px; }
+.seat-picker { margin: 0 0 16px; gap: 8px; }
+.seat-picker a { padding: 10px 18px; font-weight: 680; border-radius: 14px; }
+.talk-note { margin: 16px 0; color: var(--muted); font-size: 14px; }
+.talk-actions { gap: 10px; justify-content: space-between; }
+@media (prefers-reduced-motion: no-preference) {
+  .station { transition: transform .18s; }
+  .stop a:is(:hover, :focus-visible) .station { transform: translateY(-5px); }
+  .reward-star { animation: award .6s ease-out; }
+  @keyframes award { from { transform: rotate(-20deg) scale(.4); } 65% { transform: scale(1.2); } }
+}
+@media (max-width: 1120px) {
+  .top-inner { gap: 18px; }
+  .main-nav { gap: 3px; }
+  .nav-item { font-size: 15px; gap: 6px; padding: 9px 10px; }
+  .brand { font-size: 24px; }
+  .header-end { gap: 7px; }
+  .ride-copy p { max-width: 75%; font-size: 15px; }
+  .ride-banner { min-height: 298px; }
+  .weekly-goal { padding: 18px; }
+  .hero-cta { min-height: 51px; font-size: 17px; }
+}
+@media (max-width: 985px) {
+  .top-inner { padding: 0 21px; gap: 12px; }
+  .nav-item { padding: 9px 8px; font-size: 14px; }
+  .nav-item .ic { width: 16px; }
+  .avatar { display: none; }
+  .flight-grid { grid-template-columns: 1fr; gap: 16px; }
+  .ride-banner { min-height: 0; aspect-ratio: 2.48; }
+  .ride-copy h2 { font-size: clamp(26px, 4vw, 35px); }
+  .weekly-goal { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8%; padding: 15px 26px; }
+  .stamps { margin: 9px 0 0; }
+  .stamp { gap: 3px; }
+  .goal-stats { grid-column: 2; grid-row: 1 / 3; padding: 0 0 0 8%; align-content: center; border: 0; border-left: 1px solid var(--line); }
+  .map-panel { padding: 20px 15px; }
+  .quick-link { padding: 16px; gap: 12px; }
+  .quick-link .toy { width: 58px; }
+  .quick-link strong { font-size: 18px; }
+  .quick-link small { font-size: 14px; }
+  .stop-name { font-size: 14px; }
+  .scene-picker { padding: 12px; }
+  .scene-picker a { gap: 6px; padding: 6px; }
+}
+@media (max-width: 820px) {
+  .top-inner { padding: 9px 18px 0; display: grid; grid-template-columns: 1fr auto; gap: 5px; }
+  .brand { font-size: 23px; }
+  .brand .toy { width: 41px; }
+  .avatar { display: grid; width: 33px; height: 33px; }
+  .avatar img { height: 27px; }
+  .header-end { grid-row: 1; grid-column: 2; }
+  .main-nav { grid-column: 1/-1; grid-row: 2; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .main-nav button { width: 100%; }
+  .nav-item { justify-content: center; border-radius: 12px 12px 0 0; }
+  .main { padding-top: 20px; }
+  .ride-copy { padding: 22px 0 24px 5%; }
+  .trip-meta { margin: 12px 0 18px; }
+  .ride-copy h2 { margin-top: 12px; }
+  .ride-copy p { max-width: 75%; }
+}
+@media (max-width: 720px) {
+  .flight-grid, .quick-links, .map-panel { --space: 14px; }
+  .flight-intro { margin-bottom: 12px; }
+  .flight-intro h1 { font-size: 28px; }
+  .ride-banner { aspect-ratio: auto; background-size: cover; background-position: center top; }
+  .ride-copy { width: 55%; }
+  .ride-copy h2 { font-size: 24px; }
+  .ride-copy p { max-width: 74%; font-size: 14px; }
+  .trip-meta { font-size: 13px; }
+  .hero-cta { padding: 10px 16px; font-size: 16px; gap: 9px; }
+  .hero-cta .ic:last-child { margin-left: 2px; }
+  .weekly-goal { column-gap: 5%; padding: 16px; }
+  .stamp > span { width: 36px; }
+  .goal-stats dt { gap: 6px; font-size: 14px; }
+  .goal-title .toy { width: 33px; }
+  .weekly-goal h2, .map-panel h2 { font-size: 18px; }
+  .quick-links { grid-template-columns: 1fr; }
+  .quick-link { padding: 11px 16px; }
+  .track { margin-top: 17px; grid-template-columns: repeat(4, 1fr); row-gap: 17px; --size: 62px; }
+  .stop:nth-child(4)::after { display: none; }
+  .stop-name { margin-top: 10px; font-size: 13px; }
+  .talk-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .scene-picker { grid-row: 2; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .scene-picker h2 { grid-column: 1/-1; }
+  .scene-picker a { font-size: 14px; }
+  .talk-intro .toy { display: none; }
+  .talk-intro p { font-size: 14px; }
+  .talk-stage { padding: 16px; }
+  .talk-stage h2 { font-size: 21px; }
+  .talk-actions > a { padding: 10px 13px; font-size: 15px; }
+}
+@media (max-width: 559px) {
+  .top-inner { padding: 6px 11px 0; }
+  .nav-item { padding: 7px 0; font-size: clamp(12px, 3.52vw, 15px); gap: 2px; flex-direction: column; letter-spacing: -.4px; }
+  .main-nav .ic { width: 18px; height: 18px; }
+  .flight-intro h1 { font-size: 24px; letter-spacing: -.9px; }
+  .date-pill { font-size: 12px; gap: 4px; min-height: 32px; }
+  .date-pill span { font-size: 11px; padding-left: 5px; }
+  .ride-banner {
+    position: relative;
+    border-radius: 21px;
+    background:
+      linear-gradient(0deg, #dff5ff 0%, #dff5ff00 15%) center top / 100% 43vw no-repeat,
+      url("../media/wingo.webp") center top / 103% 43vw no-repeat #dff5ff;
+    overflow: hidden;
+  }
+  .ride-copy { width: 100%; padding: 17px; }
+  .ride-copy h2 { font-size: clamp(19px, 5.1vw, 25px); letter-spacing: -.7px; max-width: 42%; text-wrap: balance; margin: 10px 0 6px; }
+  .ride-copy p { max-width: 42%; font-size: 13px; }
+  .trip-tag { font-size: 12px; padding: 4px 9px; gap: 4px; }
+  .trip-meta { font-size: 13px; margin: 10px 0 13px; }
+  .hero-cta { width: 100%; }
+  .weekly-goal { display: block; padding: 14px 19px; border-radius: 20px; }
+  .stamps { margin: 10px 0 14px; }
+  .stamp > span { width: 39px; }
+  .stamp.done .toy { width: 32px; }
+  .goal-stats { border: 0; border-top: 1px solid var(--line); display: flex; justify-content: space-around; gap: 10px; padding: 11px 0 0; }
+  .goal-stats > div { flex-direction: column; }
+  .goal-stats .ic { width: 17px; height: 17px; background: transparent !important; padding: 0; }
+  .goal-stats dt { font-size: 13px; }
+  .goal-stats dd { font-size: 18px; }
+  .map-panel { padding: 16px 10px; }
+  .map-panel h2 { gap: 6px; }
+  .map-count { font-size: 13px; }
+  .track { --size: clamp(48px, 14.5vw, 64px); }
+  .station-index { width: 22px; height: 22px; font-size: 12px; bottom: -3px; right: -3px; }
+  .stop:not(:last-child)::after { display: none; }
+  .scene-picker .ic { display: none; }
+  .scene-picker .toy { width: 37px; }
+  .quick-link small { font-size: 13px; }
+}
+@media (max-width: 375px) {
+  .brand { font-size: 20px; gap: 1px; }
+  .avatar { display: none; }
+  .flight-intro h1 { font-size: 22px; }
+  .date-pill .ic { display: none; }
+  .ride-copy h2 { font-size: 18px; }
+  .ride-copy { padding: 14px; }
+  .quick-link { gap: 7px; padding: 12px; }
+  .quick-link .toy { width: 48px; }
+  .quick-link strong { font-size: 17px; }
+  .quick-link .ic { width: 18px; }
+}

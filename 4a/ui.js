@@ -1,0 +1,924 @@
+import { lib, endpoint } from "./library.js";
+import { levels, bands, icons, messages, moods, topics } from "./shared.js";
+const isDirect = endpoint === "peer";
+const directMode = isDirect ? await import("./direct.js") : null;
+const main = document.querySelector("#main"),
+  topbar = document.querySelector("#top"),
+  notice = document.querySelector("#notice");
+const esc = (str) =>
+  String(str ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const icon = (name) =>
+  `<svg aria-hidden="true" class="ic"><use href="static/app/icons.svg#${name}"/></svg>`;
+const pic = (name, alt = "") =>
+  `<img src="static/media/${esc(name)}.png" alt="${esc(alt)}">`;
+const btn = (label, go, c = "secondary") =>
+  `<button type="button" class="${c}" data-go="${esc(go)}">${label}</button>`;
+const act = (label, op, c = "primary", data = {}) =>
+  `<button type="button" class="${c}" data-op="${op}" data-payload="${esc(JSON.stringify(data))}">${label}</button>`;
+const form = (op, html, title) =>
+  `<form data-op="${op}" method="post" class="stack">${html}<button class="primary">${title}</button></form>`;
+const options = (arr, current) =>
+  Object.entries(arr)
+    .map(
+      ([id, text]) =>
+        `<option value="${id}" ${id === current ? "selected" : ""}>${text}</option>`,
+    )
+    .join("");
+const select = (name, label, opts, current) =>
+  `<label>${label}<select name="${name}">${options(opts, current)}</select></label>`;
+const card = (title, content, css = "") =>
+  `<section class="panel stack ${css}"><h2>${title}</h2>${content}</section>`;
+const solo = (title, content) =>
+  `<section class="panel stack solo"><h1>${title}</h1>${content}</section>`;
+const lead = (tag, title, copy) =>
+  `<div class="welcome-flight"><span class="trip-tag">${icon("plane")} ${tag}</span><h1>${title}</h1><p>${copy}</p></div>`;
+const line = (title, extra) =>
+  `<div class="line"><span>${title}</span><strong>${extra}</strong></div>`;
+const jump = (text, go, toy, copy) =>
+  `<button type="button" class="panel" aria-label="${text}" data-go="${go}"><span class="toy toy-${toy}" aria-hidden="true"></span><span><strong>${text}</strong>${copy}</span>${icon("arrow-right")}</button>`;
+const todayKey = "winglish.4a.device.v1",
+  progressKey = "winglish.4a.screen.v1",
+  draftKey = "winglish.4a.draft.v1";
+const read = (k, store) => {
+  try {
+    return (store || localStorage).getItem(k) || "";
+  } catch {
+    return "";
+  }
+};
+function put(k, v, store) {
+  try {
+    store ||= localStorage;
+    v ? store.setItem(k, v) : store.removeItem(k);
+  } catch {
+    warn("브라우저가 저장을 차단했어요. 창을 닫으면 다시 연결해야 해요.");
+  }
+}
+let tab;
+try {
+  tab = sessionStorage;
+} catch {
+  tab = { getItem: () => "", setItem: () => {}, removeItem: () => {} };
+}
+let token = read(todayKey),
+  screen = read(progressKey, tab) || "home",
+  s = null,
+  busy = false,
+  code = "",
+  echo = read("winglish/echo", tab) === "on";
+let selected = null,
+  answerTiles = [],
+  hinted = false,
+  storyReply = "",
+  review = false,
+  finished = "",
+  polling = false;
+const stop = window.attachModelAudio(document.body);
+const parent = () => s?.role === "parent";
+function warn(text = "") {
+  notice.textContent = text;
+  notice.hidden = !text;
+}
+function audio(text) {
+  const src = lib.audio[text];
+  if (!src) return "";
+  const [file, label, replay] = src;
+  const controls = `data-audio="static/audio/${file}" data-replay="${replay}" aria-pressed="false"`;
+  return `<div data-audio-scope><div class="listen audio-row"><button type="button" ${controls}>${icon("volume-2")}${label} 두 번 듣기</button><button type="button" ${controls} data-rate="0.75">더 느리게</button>
+ <button type="button" role="switch" aria-checked="${echo}" data-echo-toggle>따라 말할 시간</button><button type="button" hidden data-stop-listening>멈추기</button></div><span role="status" class="audio-status"></span></div>`;
+}
+function guest() {
+  if (screen === "login" && isDirect) {
+    const present = directMode.existing();
+    return solo(
+      present ? "보호자 로그인" : "보호자 기기 설정",
+      `<p>${present ? "처음 설정한 비밀번호로 이 기기에서 로그인하세요." : "이 기기에 학습 기록을 저장해요. 보호자만 사용하는 휴대폰이나 태블릿에서 새 비밀번호를 정해 주세요."}</p>
+ ${form(
+   "login",
+   `<label>보호자 비밀번호<input type="password" name="token" minlength="8" maxlength="128" required autocomplete="${present ? "current-password" : "new-password"}" placeholder="8자 이상"></label>
+ ${present ? "" : '<label>비밀번호 확인<input type="password" name="repeat" minlength="8" maxlength="128" required autocomplete="new-password"></label><p>비밀번호를 잊어버리거나 이 브라우저의 저장 공간을 지우면 복구할 수 없어요. 시크릿 창은 피해주세요.</p>'}`,
+   present ? "로그인" : "비밀번호 설정",
+ )}
+ ${btn("처음으로", "home")}`,
+    );
+  }
+  if (screen === "login")
+    return solo(
+      "보호자 로그인",
+      `<p>이 기기는 보호자만 사용해 주세요. 처음 받은 보호자 전용 열쇠를 입력하면 가족 화면이 열려요.</p>${form("login", '<label>보호자 열쇠<input name="token" autocomplete="current-password" type="password" maxlength="128" required></label>', "로그인")}${btn("처음으로", "home")}`,
+    );
+  if (screen === "join")
+    return solo(
+      "아이 기기 연결",
+      `<p>보호자 화면에서 만든 8자리 번호를 입력해요. 번호는 5분 안에 한 번만 쓸 수 있어요.</p>${form("join", '<label>연결 번호<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000" maxlength="9" required></label>' + (isDirect ? '<label class="choice"><input type="checkbox" name="consent" required>보호자와 함께 두 기기 연결에 동의해요. PeerJS가 연결을 돕고 기기 간에 학습 내용이 전달돼요.</label>' : ""), "연결 요청")}${btn("처음으로", "home")}`,
+    );
+  return `<section class="family-welcome">${lead("비행기 여행 · 7개 미션", "우리 가족의<br>영어 여행", "평일엔 듣고 말하고,<br>주말엔 배운 단어를 떠올려요.")}
+ <nav>${jump(isDirect && !directMode.existing() ? "보호자 시작" : "보호자 로그인", "login", "3", "아이와 연결하고 응원을 보내요.")}${jump("아이 기기 연결", "join", "7", "보호자가 만든 번호를 입력해요.")}</nav>
+ <p class="welcome-notice">${icon("lock-keyhole")}${isDirect ? "두 기기에서 같은 주소를 여세요. 연결 중에는 보호자 화면을 켜 두세요." : "우리 가족 전용 · 이름이나 연락처를 입력하지 마세요."}</p></section>`;
+}
+const pics = () =>
+  `<div data-pics>${s.pictures.map((x) => `<div>${pic(x)}${icons[x]}</div>`).join("")}</div>`;
+function pair() {
+  if (s.role === "waiting")
+    return solo(
+      "같은 그림인지 확인해요",
+      `${pics()}<p>옆에 있는 보호자가 두 그림의 순서를 확인하면 수업이 열려요.</p>${btn("새로 확인", "refresh")}${act("요청 취소", "signout", "quiet")}`,
+    );
+  if (screen === "revoke")
+    return solo(
+      "아이 기기 연결을 끊을까요?",
+      `<p>다시 연결할 때까지 보호자만 기록을 볼 수 있어요. 학습 내용은 남아 있어요.</p>${act("끊을게요", "revoke")}${btn("돌아가기", "pair")}`,
+    );
+  const link = s.pictures
+    ? `<p>아이 화면과 두 그림의 순서가 같을 때만 연결하세요.</p>${pics()}${act("그림이 같아요", "confirm", "primary", { pictures: s.pictures })}`
+    : code && s.until
+      ? `<p>아이 기기에서 같은 주소를 열고 <b>아이 기기 연결</b>을 누른 뒤 아래 번호를 입력하세요.</p><output>${code.slice(0, 4)} ${code.slice(4)}</output><p>5분 안에 한 번만 사용해요. 이 창을 열어 두세요.</p>`
+      : `<p>아이 기기에서 같은 주소를 열어 주세요. 한 번에 한 대만 연결할 수 있어요.</p>`;
+  return solo(
+    "아이 기기 연결",
+    `${s.linked ? '<strong class="ok">아이 기기와 연결됨</strong>' : ""}${link}${act(code || s.until ? "새 번호 만들기" : "연결 번호 만들기", "invite", s.pictures || code ? "secondary" : "primary")}${s.linked || s.until ? btn("연결 끊기", "revoke", "quiet") : ""}${btn("보호자 홈", "home", "quiet")}`,
+  );
+}
+function setup() {
+  return solo(
+    "우리 가족 첫 설정",
+    `<p>비행기 여행을 시작할 아이의 학년대를 선택하세요. 별명은 ‘하늘’로 표시해요.</p>${form("setup", select("grade", "학년대", bands, "3-4") + `<label class="choice"><input type="checkbox" name="consent" required>보호자로서 이 가상 프로필의 학습 기록과 가족 활동을 ${isDirect ? "이 기기에 보관하고 PeerJS를 이용해 아이 기기를 연결하는" : "가족 서버에 보관하는"} 데 동의합니다.</label>${btn("저장 정보 확인", "privacy", "quiet")}`, "시작하기")}`,
+  );
+}
+function settings() {
+  if (screen === "erase")
+    return solo(
+      "가족 기록 삭제",
+      form(
+        "erase",
+        '<p>기기 연결과 모든 학습·가족 기록을 지워요. 이 작업은 되돌릴 수 없어요.</p><label>보호자 열쇠<input name="confirm" type="password" required autocomplete="current-password"></label>',
+        "기록 영구 삭제",
+      ) + btn("취소", "settings"),
+    );
+  return solo(
+    "학습 설정",
+    form(
+      "settings",
+      select("grade", "학년대", bands, s.child.grade_band) +
+        select("level", "시작 난이도", levels, s.child.level) +
+        "<p>진행 중인 수업은 그대로 두고 다음 수업부터 반영해요. 첫 수준 확인을 마치면 추천 난이도가 적용돼요.</p>",
+      "설정 저장",
+    ) + btn("가족 기록 삭제", "erase", "quiet"),
+  );
+}
+function overview() {
+  const o = s.overview;
+  const hero = parent()
+    ? lead(
+        "보호자 · " + bands[s.child.grade_band],
+        "하늘이의<br>영어 여행",
+        s.linked
+          ? "아이 기기와 연결되어 있어요."
+          : "아이 기기를 연결해 보세요.",
+      )
+    : lead(
+        s.weekend ? "토·일 중 하루" : "평일 미션 · " + levels[s.child.level],
+        s.weekend
+          ? "주말 단어 시험"
+          : o.done_today
+            ? "오늘 미션 완료"
+            : s.question
+              ? "이어서 해 볼까요?"
+              : !s.child.diagnosed
+                ? "출발 준비!"
+                : lib.lessons[o.next_lesson - 1] || "배운 단어 복습",
+        s.weekend
+          ? "이번 주에 공부한 단어를 떠올려요."
+          : "듣고, 따라 말하고, 기억해 봐요.",
+      );
+  const task = parent()
+    ? s.linked
+      ? btn("성장 기록 보기", "growth", "primary")
+      : btn("연결 번호 만들기", "newPair", "primary")
+    : s.weekend
+      ? btn("주말 시험 보기", "exams", "primary")
+      : o.done_today
+        ? btn("오늘 배운 단어 보기", "words", "primary")
+        : s.question
+          ? btn("미션 이어하기", "question", "primary")
+          : btn("오늘 미션 시작", "start", "primary");
+  return `<section class="family-welcome">${hero}
+ <div class="flightstrip panel"><div><b>비행기 여행 ${o.completed} / 7</b><progress value="${o.completed}" max="7"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
+ <nav>${jump("가족 우체국", "mail", "3", "서로 영어로 마음을 전해요.")}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>`;
+}
+function diagnosis() {
+  return solo(
+    "시작 수준 확인",
+    `<p>듣기, 단어, 짧은 대화를 여섯 문제로 연습해요. 시작 난이도를 정하는 활동이에요.</p>${act("수준 확인 시작", "start", "primary", { kind: "diagnosis" })}${act("건너뛰기", "skip", "secondary")}`,
+  );
+}
+function interest() {
+  return solo(
+    "좋아하는 주제는 무엇인가요?",
+    form(
+      "interest",
+      select(
+        "topic",
+        "관심사",
+        Object.fromEntries(topics.map((t) => [t, t])),
+        "비행기",
+      ) +
+        select(
+          "seat",
+          "비행기에서 앉고 싶은 자리",
+          { window: "창가 쪽", aisle: "통로 쪽" },
+          s.child.scenario,
+        ) +
+        "<p>첫 여행은 비행기예요. 고른 자리에 따라 다섯 번째 미션이 바뀌어요.</p>",
+      "비행기 여행 시작",
+    ),
+  );
+}
+function exams() {
+  const o = s.overview;
+  return solo(
+    "주말 단어 시험",
+    `<p>서울 시간으로 토요일이나 일요일 중 첫 답을 낸 날에만 시험을 봐요. 평일에 마친 미션의 단어만 나와요.</p>${line("이번 주 단어", o.week_count + "개")}${o.chosen_day ? line("선택한 시험일", o.chosen_day) : ""}${o.weekly_available ? act("주간 시험 시작", "start", "primary", { kind: "weekly" }) : `<p>${o.weekly_done ? "이번 주 시험을 마쳤어요." : o.week_count ? "다음 시험일에 만나요." : "아직 이번 주에 완료한 평일 미션이 없어요."}</p>`}
+ <h2>월간 점검</h2>${o.monthly_available ? act("월간 점검 시작", "start", "primary", { kind: "monthly" }) : `<p>${o.monthly_done ? "이번 달 점검을 마쳤어요." : "지난달에 배운 단어가 3개 이상이면 첫 시험 주말에 열려요."}</p>`}${btn("홈으로", "home")}`,
+  );
+}
+function question() {
+  const q = s.question;
+  if (!q) return overview();
+  const choice = q.options
+    ?.map(
+      (item, i) =>
+        `<label class="choice"><input type="radio" name="value" value="${esc(item)}">${q.images ? pic(q.images[i], item) : esc(item)}</label>`,
+    )
+    .join("");
+  const answer = q.feedback
+    ? `<aside class="feedback ${q.feedback.correct === false ? "retry" : ""}">${esc(q.feedback.message)}${q.feedback.answer ? `<b>정답 · ${esc(q.feedback.answer)}</b>` : ""}</aside>${act("다음", "next")}`
+    : q.kind === "speak" || q.kind === "learn"
+      ? act(
+          q.kind === "speak" ? "말해 봤어요" : "연습했어요",
+          "answer",
+          "primary",
+          { value: "continue" },
+        )
+      : `${form("answer", choice || '<label>영어 단어<input autocomplete="off" autocapitalize="none" spellcheck="false" type="text" name="value" maxlength="45" placeholder="여기에 적어 보세요"></label>', "답 제출")}
+ <div class="row">${q.canHint ? act("힌트 보기", "hint", "secondary") : ""}${act("모르겠어요", "answer", "secondary", { value: "__unknown__" })}</div>`;
+  const scene =
+    q.kind === "speak"
+      ? "pilot"
+      : q.section === "weekly"
+        ? "exam"
+        : "headphones";
+  return `<section class="split"><div class="visual">${pic(q.picture || scene || "pilot")}<b>${esc(q.scene || q.situation || "비행기 여행")}</b></div>
+ <section class="panel stack"><div class="line"><b>${{ diagnosis: "시작 수준 확인", mission: "오늘 미션", weekly: "주간 시험", monthly: "월간 점검" }[q.section]}</b>${q.position + 1} / ${q.count}</div>
+ <progress max="${q.count}" value="${q.position + 1}"></progress><h1>${esc(q.prompt)}</h1>
+ ${q.english ? `<strong class="english" lang="en">${esc(q.english)}</strong>` : ""}${q.translation ? `<p>${esc(q.translation)}</p>` : ""}
+ ${audio(lib.tracks[q.track])}${q.tip ? `<p>${esc(q.tip)}</p>` : ""}${q.example ? `<p lang="en">${esc(q.example)}</p>` : ""}
+ ${q.extension ? `<strong lang="en">${esc(q.extension)}</strong><p>${esc(q.extension_ko)} ${esc(q.challenge)}</p>` : ""}
+ ${q.hint ? `<p class="feedback">${esc(q.hint)}</p>` : ""}${answer}${btn("나중에 이어하기", "home", "quiet")}</section></section>`;
+}
+function finish() {
+  const diag = finished === "diagnosis";
+  return solo(
+    {
+      mission: "오늘 미션 완료",
+      diagnosis: "수준 확인 완료",
+      weekly: "주간 시험 완료",
+      monthly: "월간 점검 완료",
+    }[finished] || "활동 완료",
+    `<div class="medal">${pic("medal")}</div><p>${diag ? "추천 난이도 · " + levels[s.child.level] : "한 번 더 만나야 할 단어는 복습할 때 다시 알려 줄게요."}</p>${diag ? btn("관심사 고르기", "interest", "primary") : btn("홈으로", "home", "primary")}`,
+  );
+}
+
+function words() {
+  const html = s.words
+    .map((w) =>
+      card(
+        esc(w.word) + " · " + esc(lib.words[w.word]),
+        line(moods[w.status], w.next_due) +
+          audio(w.word) +
+          (!parent() && !s.weekend
+            ? act("보호자에게 퀴즈 보내기", "quiz", "secondary", {
+                word: w.word,
+              })
+            : ""),
+      ),
+    )
+    .join("");
+  return `<h1>단어 보관함</h1><div class="grid">${html || "<p>수업에서 만난 단어가 여기에 모여요.</p>"}</div>`;
+}
+const pct = (n, d) =>
+  d < 2
+    ? "기록이 쌓이는 중 · " + d + "회"
+    : Math.round((n / d) * 100) + "% · " + n + "/" + d + "회";
+function growth() {
+  const g = s.growth;
+  const stat = (arr) =>
+    arr
+      .slice(-4)
+      .map((r) => line(r.label, pct(r.correct, r.total)))
+      .join("") || "<p>기록이 쌓이는 중</p>";
+  const rows = {
+    delayed: "3일 이상 지난 뒤 회상",
+    listening: "듣기",
+    application: "문장 적용",
+  };
+  return `<h1>하늘이의 성장 기록</h1><div class="grid">
+ ${card("힌트 없이 떠올린 단어", `<strong class="english">${pct(g.recall_correct, g.recall_total)}</strong><p>단어와 문장 빈칸을 혼자 쓴 응답이에요. 출석과 말하기 횟수는 제외해요.</p>${btn("단어 보관함", "words")}`)}
+ ${card("다음 복습", g.review_plan.map((w) => line(esc(w.word) + " · " + esc(w.reason), w.next_due)).join("") || "<p>수업을 마치면 다시 볼 단어가 나와요.</p>")}
+ ${card("첫 진단과 이후 응답", g.comparison.map((r) => line(r.label, r.ready ? pct(r.baseline_correct, r.baseline_total) + " → " + pct(r.current_correct, r.current_total) : "기록이 쌓이는 중")).join(""))}
+ ${card(
+   "지난달 → 이번 달",
+   Object.entries(s.month)
+     .map(([id, [a, b, c, d]]) => line(rows[id], pct(a, b) + " → " + pct(c, d)))
+     .join(""),
+ )}
+ ${card("주간 회상", stat(g.weeks))}${card("월간 회상", stat(g.months))}</div>`;
+}
+function mail() {
+  const labels = messages[s.role];
+  const q = s.challenge;
+  const ask = q
+    ? `<p>${lib.words[q.word]} · 영어로 뭘까요?</p>${q.result ? line(q.word, q.result === "correct" ? "맞혔어요!" : "다시 연습해요") : parent() && !s.weekend ? form("reply", '<input aria-label="영어 단어" name="value" required autocomplete="off" maxlength="40">', "답장하기") : "보호자 답장 기다리는 중"}`
+    : parent()
+      ? "<p>아이가 단어 보관함에서 퀴즈를 보내면 여기에 표시돼요.</p>"
+      : btn("단어 퀴즈 고르기", "words");
+  const r = s.practice;
+  let reviewBox = r
+    ? r.results
+        .map((v, i) =>
+          line(
+            r.words[i],
+            { correct: "혼자 성공", hint: "힌트로 성공", retry: "다시 연습" }[
+              v
+            ],
+          ),
+        )
+        .join("")
+    : "";
+  if (parent()) {
+    if (r && r.results.length < r.words.length)
+      reviewBox += "<p>보낸 단어 · " + r.words.join(", ") + "</p>";
+    if (
+      !s.weekend &&
+      s.words.length &&
+      (!r || r.results.length === r.words.length)
+    )
+      reviewBox += form(
+        "assign",
+        `<p>복습할 단어를 1~3개 골라요.</p><div class="row">${s.words.map((w) => `<label class="choice"><input type="checkbox" name="words" value="${w.word}">${w.word}</label>`).join("")}</div>`,
+        "복습 미션 보내기",
+      );
+  } else if (r && r.results.length < r.words.length && !s.weekend) {
+    const word = r.words[r.results.length];
+    reviewBox +=
+      form(
+        "practice",
+        `<label>‘${lib.words[word]}’를 영어로 써요.<input name="value" required maxlength="40" autocomplete="off" spellcheck="false"></label>`,
+        "답 보내기",
+      ) +
+      (r.hinted
+        ? `<b>첫 글자는 ${word[0].toUpperCase()}예요.</b>`
+        : act("힌트 보기", "assist", "secondary"));
+  }
+  return `<h1>가족 우체국</h1><div class="grid">
+ ${card(
+   "마음 보내기",
+   `<div class="row">${Object.entries(labels)
+     .map(([item, [t]]) => act(t, "card", "secondary", { item }))
+     .join("")}</div>`,
+ )}
+ ${card(
+   "주고받은 편지",
+   s.cards
+     .map((c) => {
+       const [ko, en] = messages[c.from][c.item];
+       return `<article class="letter"><small>${c.from === "parent" ? "보호자" : "하늘"} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${ko}</article>`;
+     })
+     .join("") || "<p>가족에게 첫 인사를 보내 보세요.</p>",
+ )}
+ ${card("아이가 낸 퀴즈", ask)}
+ ${card("보호자가 보낸 복습", reviewBox || "<p>평일에 배운 단어로 복습할 수 있어요.</p>")}</div>`;
+}
+function team() {
+  const t = s.team,
+    scene = lib.team[t.scene];
+  const turn = parent() === [0, 3].includes(t.step);
+  const med = `<p>이번 주 함께 말하기 ${t.done.length} / 2 ${t.done.length >= 2 ? "· 메달을 받았어요!" : ""}</p>`;
+  if (s.weekend)
+    return solo(
+      "함께 말하기",
+      med +
+        "<p>주말에는 쉬어요. 월요일에 다시 만나요.</p>" +
+        btn("홈으로", "home"),
+    );
+  if (!scene)
+    return solo(
+      "함께 말하기",
+      med +
+        (parent()
+          ? Object.entries(lib.team)
+              .filter(([id]) => !t.done.includes(id))
+              .map(([id, v]) =>
+                act(v.title, "team", "secondary", { scene: id }),
+              )
+              .join("")
+          : "<p>보호자가 장면을 고르면 대화가 시작돼요.</p>") +
+        btn("새로 확인", "refresh", "quiet"),
+    );
+  const [phrase, meaning, ...others] = scene.lines[t.step];
+  const prior = scene.lines[t.step - 1];
+  others.splice((t.step + 1) % 3, 0, phrase);
+  return solo(
+    scene.title,
+    med +
+      line(
+        "대화 " + (t.step + 1) + " / 4",
+        t.step < 2 === parent() ? scene.first : scene.second,
+      ) +
+      (prior ? `<p>${esc(prior[0])}</p>${audio(prior[0])}` : "") +
+      (turn
+        ? `<b>${meaning}</b><p>소리 내어 말한 다음 알맞은 문장을 골라요.</p>${others.map((c) => act(esc(c), "turn", "secondary", { choice: c })).join("")}`
+        : "<p>상대방이 말할 차례예요. 답하면 자동으로 바뀌어요.</p>") +
+      btn("새로 확인", "refresh", "quiet"),
+  );
+}
+function story() {
+  if (parent())
+    return `<h1>여행 영어</h1><p>문장을 골라 하늘이에게 연습을 보내요.</p><div class="grid">${Object.entries(
+      lib.scenes,
+    )
+      .map(([id, scene]) =>
+        card(
+          scene.title,
+          Object.entries(lib.story)
+            .filter(([i]) =>
+              Object.entries(scene.routes).some(([k, v]) =>
+                [k, ...Object.keys(v), ...Object.values(v)].includes(i),
+              ),
+            )
+            .map(
+              ([item, x]) =>
+                `<div class="stack"><strong>${esc(x.chunks.join(" "))}</strong>${act(s.pending.some((j) => j.item === item) ? "연습 목록에 담김" : "표현 보내기", "send", "secondary", { item })}</div>`,
+            )
+            .join(""),
+        ),
+      )
+      .join("")}</div>`;
+  if (s.weekend)
+    return solo(
+      "여행 영어",
+      "<p>대화 미션은 평일에 열려요. 오늘은 소리를 듣고 단어를 복습해 볼까요?</p>" +
+        btn("단어 보관함", "words"),
+    );
+  const a = s.story;
+  const active = a && a.picks.length < 3;
+  if (storyReply) {
+    const x = lib.story[storyReply];
+    return solo(
+      "윙고의 대답",
+      `<b>${esc(x.reply)}</b><p>${esc(x.replyKo)}</p>${audio(x.reply)}${btn(review ? "연습 마치기" : active ? "다음 대화" : "대화 마치기", "continueStory", "primary")}`,
+    );
+  }
+  if (selected) {
+    const item = lib.story[selected];
+    const current = answerTiles.map((i) => item.chunks[i]).join(" ");
+    const ok = current === item.chunks.join(" ");
+    return solo(
+      item.label,
+      `<b>윙고 · ${esc(item.prompt)}</b>${audio(item.prompt)}
+  <p>${esc(item.ko)} · 조각을 골라 영어로 만들어 봐요.</p><p class="feedback">${esc(current) || "…"}</p>
+  <div class="row">${item.chunks
+    .map((x, i) => (answerTiles.includes(i) ? "" : btn(esc(x), "tile-" + i)))
+    .reverse()
+    .join("")}</div>
+  ${ok ? `${audio(current)}<p>${esc(item.tip)}</p>${act("말해 봤어요", "say", "primary", { item: selected, review, hinted })}` : hinted ? `<p>${esc(item.chunks.join(" "))}</p>` : btn("도와줘", "help")}
+  ${btn("다시 맞추기", "reset", "quiet")}`,
+    );
+  }
+  let content = "";
+  if (active) {
+    const sc = lib.scenes[a.scene],
+      [x, y] = a.picks;
+    const choices = !x
+      ? Object.keys(sc.routes)
+      : !y
+        ? Object.keys(sc.routes[x])
+        : [sc.routes[x][y]];
+    content = card(
+      sc.title,
+      `<p>${sc.steps[a.picks.length]} · ${a.picks.length + 1} / 3</p>${choices.map((k) => btn(lib.story[k].label, "pick-" + k, "primary")).join("")}`,
+    );
+  }
+  return `<h1>윙고와 여행 영어</h1>${content}<div class="grid">${card(
+    "장면 고르기",
+    Object.entries(lib.scenes)
+      .map(([scene, v]) => act(v.title, "story", "secondary", { scene }))
+      .join(""),
+  )}
+ ${card("표현 다시 연습하기", s.pending.map((x) => btn(lib.story[x.item].label, "review-" + x.item)).join("") || "<p>도움을 받은 표현과 가족이 보낸 문장이 여기에 모여요.</p>")}</div>`;
+}
+function sources() {
+  const c = lib.credits;
+  const link = (url, text) =>
+    `<a href="${esc(url)}" rel="noreferrer">${esc(text)}</a>`;
+  const sourceFiles = (rows) =>
+    rows
+      .map(
+        (a) =>
+          link(a.url, a.text) +
+          (a.download ? " " + link(a.download, "MP3") : ""),
+      )
+      .join(" · ");
+  return solo(
+    "음성 출처",
+    `<p>실제 녹음과 합성한 모델 발음을 구분해요. 마이크를 켜지 않고 녹음을 두 번 들을 수 있어요.</p>${audio("window")}
+ <h2>단어와 인사</h2><p>Wikimedia Commons 녹음의 음량과 여백을 조절하고, 짧은 단어를 천천히 두 번 담았어요. 수정본에도 원본과 같은 이용 조건을 적용합니다.</p>${c.recording_groups.map((g) => `<div><b>${esc(g.author)} · ${link(g.license_url, g.license)}</b><p>${sourceFiles(g.files)}</p></div>`).join("")}
+ <h2>문장 원본 MP3</h2><p>${link("https://www.manythings.org/tatoeba/", "48kbps MP3 Files of English Sentences from Tatoeba.org")} by Charles Kelly · ${link("https://creativecommons.org/licenses/by-nc-nd/3.0/", "CC BY-NC-ND 3.0")} · Tatoeba Project 문장 ${link("https://creativecommons.org/licenses/by/2.0/fr/", "CC BY 2.0 FR")}</p>
+ <p>${sourceFiles(c.sentence_sources)}</p><p>${link("https://tatoeba.org/en/user/profile/rul", "rul (AKA Them)")} · ${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")} · ToxicFriu 문장 CC BY 2.0 FR</p><p>${sourceFiles(c.rul_sources)}</p><a href="licenses/Pronunciation-recordings.txt">녹음 전체 출처</a>${btn("홈으로", "home")}`,
+  );
+}
+function privacy() {
+  if (isDirect)
+    return solo(
+      "개인정보 안내",
+      `<p>보호자 한 명과 별명 ‘하늘’로 이용하는 가족용 4-A입니다. 실제 이름, 학교, 이메일이나 연락처는 입력하지 마세요. 자유 채팅과 마이크를 사용하지 않아요.</p>
+ <h2>보호자 기기에 보관해요</h2><p>비밀번호 확인값, 연결 정보, 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 채점 결과, 힌트와 복습 일정을 이 브라우저에 저장해요. 입력 중인 답은 아이 기기의 탭에 임시 보관하고 제출하면 보호자 기기에서 채점해요. 답안 원문은 기록하지 않아요.</p>
+ <p>기기 저장소 자체는 암호화되지 않아요. 기기 잠금을 사용하고 다른 사람과 브라우저를 공유하지 마세요. 브라우저 데이터를 지우면 학습 기록과 연결 정보가 사라지고 복구할 수 없어요.</p>
+ <h2>두 기기 연결</h2><p>GitHub Pages가 앱과 음원을 제공해요. GitHub는 IP 주소를 기록할 수 있어요. 번호를 만들거나 연결하면 PeerJS Cloud와 Google STUN이 접속 IP 및 연결 정보를 처리할 수 있어요. 가족끼리만 번호를 주고받고 두 화면의 그림을 확인해 주세요.</p>
+ <p>학습 정보는 WebRTC의 암호화된 통신을 통해 가족 기기 간에 전달합니다. 네트워크에 따라 PeerJS의 중계 서버를 사용할 수 있어요. 공용 연결 서비스는 무료이며 연결이 지연되거나 중단될 수 있어요. 자동 클라우드 백업은 제공하지 않아요.</p>
+ <h2>기한과 삭제</h2><p>번호는 5분간 한 번, 기기 연결은 최대 7일간 사용할 수 있어요. 편지 20개와 가족 활동은 최대 30일간 표시하며 다음 저장 시 정리해요. 보호자 화면에서 연결을 해제하거나 학습 설정에서 전체 기록을 삭제할 수 있어요. 아이 기기를 다른 사람에게 줄 때는 연결을 먼저 종료하세요.</p>
+ <a href="PeerJS-LICENSE.txt" rel="noreferrer">PeerJS 이용 조건</a>${btn("홈으로", "home")}`,
+    );
+
+  return solo(
+    "개인정보 안내",
+    `<p>한 가족이 별명 ‘하늘’로 연습해요. 실제 이름, 이메일, 생년월일, 학교, 위치, 목소리는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
+ <h2>사이트와 학습 기록</h2><p>GitHub Pages는 웹 화면과 음원 파일을 제공합니다. GitHub는 방문자의 IP를 기록할 수 있어요. 가족 기기 연결과 응답은 서울 지역 Supabase 프로젝트에서 처리해요. 서비스 운영을 위해 접속 정보가 처리될 수 있어요.</p>
+ <p>보호자 열쇠의 확인값, 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요.</p>
+ <h2>연결과 삭제</h2><p>보호자와 아이 기기 각각 하나에 연결용 정보를 보관하고 7일간 사용해요. 연결 번호는 5분, 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 20개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요.</p>
+ <p>보호자는 연결 관리에서 아이 기기를 끊고, 학습 설정에서 학습 기록과 연결을 모두 삭제할 수 있어요. 재시작에 쓰는 보호자 열쇠 확인값은 유지합니다. PC판 데이터는 자동으로 옮기지 않아요.</p>${btn("홈으로", "home")}`,
+  );
+}
+
+function render() {
+  stop();
+  const route = (name, t) =>
+    btn(t, name, "tab" + (screen === name ? " here" : ""));
+  const member = s?.configured && s.role !== "waiting";
+  const nav = member
+    ? `<nav>${route("home", parent() ? "보호자 홈" : "오늘의 미션")}${parent() ? route("pair", "연결 관리") + route("growth", "성장 기록") : route("words", "단어 보관함") + route("exams", "주말 시험")}${route("mail", "가족 우체국")}${route("team", "함께 말하기")}</nav>`
+    : "";
+  topbar.innerHTML = `<div><button class="brand" data-go="home"><span class="toy toy-logo"></span>윙글리시</button><span class="edition">4-A</span>${nav}${s ? btn(parent() ? "로그아웃" : "연결 종료", "leave", "quiet") : '<span class="badge">가족 영어</span>'}</div>`;
+  const common = { privacy, sources };
+  let show = common[screen];
+  if (screen === "leave" && s)
+    show = () =>
+      solo(
+        parent() ? "로그아웃할까요?" : "연결을 종료할까요?",
+        `<p>${parent() ? (isDirect ? "아이 기기의 학습도 멈춰요. 다음에는 이 기기에서 보호자 비밀번호로 다시 로그인하세요." : "다음에 보호자 열쇠로 다시 로그인하세요.") : "다시 들어올 때 보호자가 만든 번호가 필요해요."}</p>${act("네, 종료할게요", "signout")}${btn("취소", "home")}`,
+      );
+  if (typeof show !== "function") {
+    if (!s) show = guest;
+    else if (s.role === "waiting") show = pair;
+    else if (!s.configured) show = setup;
+    else
+      show =
+        {
+          words,
+          team,
+          mail,
+          story,
+          ...(parent()
+            ? { growth, pair, revoke: pair, settings, erase: settings }
+            : { diagnosis, question, finish, interest, exams }),
+        }[screen] || overview;
+  }
+  main.innerHTML = show();
+  if (isDirect && parent()) {
+    const label = main.querySelector("input[name=confirm]")?.parentElement;
+    if (label) label.firstChild.nodeValue = "보호자 비밀번호";
+    if (s.linked || s.until)
+      main.insertAdjacentHTML(
+        "afterbegin",
+        '<p class="live">' +
+          (s.reach === false
+            ? "연결 서비스가 응답하지 않아요. 잠시 뒤 다시 확인해 주세요."
+            : "아이와 연결하려면 이 화면을 켜 두세요. 잠금 화면에서는 연결이 멈출 수 있어요.") +
+          "</p>",
+      );
+  }
+  if (screen === "question" && s?.question && !s.question.feedback) {
+    let draft;
+    try {
+      draft = JSON.parse(read(draftKey, tab));
+    } catch {}
+    if (draft && draft.id === qid())
+      for (const el of main.querySelectorAll("[name=value]")) {
+        if (el.type === "radio") el.checked = el.value === draft.value;
+        else el.value = draft.value;
+      }
+  }
+  put(progressKey, screen, tab);
+}
+const qid = () =>
+  token.slice(0, 8) + "-" + s.question.id + "-" + s.question.position;
+function nav(to) {
+  warn();
+  screen = to;
+  render();
+  main.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function clear() {
+  s = null;
+  token = "";
+  code = "";
+  finished = "";
+  storyReply = "";
+  selected = null;
+  put(todayKey, "");
+  put(draftKey, "", tab);
+}
+const errors = {
+  offline:
+    "보호자 화면이 열려 있는지 확인해 주세요. 같은 Wi-Fi에서 인터넷 연결과 번호를 확인하고 다시 시도해 주세요.",
+  same: "이미 보호자용으로 설정한 브라우저예요. 아이 기기에서 같은 주소를 열어 주세요.",
+  auth: "열쇠를 확인해 주세요. 연결이 만료됐다면 새로 연결해 주세요.",
+  pair: "번호를 확인하고 보호자에게 새 번호를 요청해 주세요.",
+  server: "가족 서버와 연결할 수 없어요. 잠시 후 다시 확인해 주세요.",
+  invalid:
+    "지금은 진행할 수 없어요. 입력 내용과 평일·주말 일정을 확인해 주세요.",
+  retry: "천천히 다시 읽고 다른 문장을 골라 보세요.",
+  stale:
+    "다른 화면에서 기록이 바뀌었어요. 최신 기록을 불러왔어요. 다시 눌러 주세요.",
+};
+async function api(input) {
+  if (isDirect) return directMode.direct(input);
+  const controller = new AbortController(),
+    timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      body: JSON.stringify(input),
+      signal: controller.signal,
+    });
+    const body = await response.json();
+    return body.role || body.error || body.exit ? body : { error: "server" };
+  } catch {
+    return { error: "server" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function send(op, data = {}, silent = false) {
+  if (busy || (silent && polling)) return;
+  if (silent) polling = true;
+  else {
+    busy = true;
+    main.setAttribute("aria-busy", "true");
+    warn();
+  }
+  const old = s,
+    stamp = token;
+  let result;
+  try {
+    result = await api({ token, version: s?.version, ...data, op });
+    if (silent && (busy || stamp !== token || old !== s)) return;
+    if (result.error) {
+      if (isDirect && result.error === "offline" && s && !parent()) {
+        if (op === "signout") {
+          clear();
+          nav("home");
+          return;
+        }
+        warn(errors.offline);
+        return;
+      }
+      if (result.error === "auth" && op !== "login" && op !== "erase") {
+        clear();
+        nav("home");
+      } else if (result.error === "stale") {
+        const fresh = await api({ token, op: "read" });
+        if (fresh.role) {
+          s = fresh;
+          if (op === "card" && !silent && !data.rebased) {
+            busy = false;
+            return await send(op, { ...data, rebased: true });
+          }
+          render();
+        }
+      } else if (!s && token) {
+        main.innerHTML = solo(
+          "가족 기록을 열 수 없어요",
+          btn("다시 연결", "refresh", "primary") +
+            btn("이 기기에서 나가기", "exit"),
+        );
+      }
+      warn(
+        isDirect && result.error === "auth"
+          ? "비밀번호와 기기 연결을 확인해 주세요."
+          : errors[result.error] || errors.server,
+      );
+      return;
+    }
+    if (result.exit) {
+      clear();
+      nav("home");
+      return;
+    }
+    if (result.token) {
+      token = result.token;
+      put(todayKey, token);
+      delete result.token;
+    }
+    if (result.code) code = result.code;
+    if (!result.until || result.pictures) code = "";
+    s = result;
+    if (silent) {
+      if (notice.textContent === errors.offline) warn();
+      if (
+        old?.version === s.version &&
+        old?.reach === s.reach &&
+        old?.role === s.role &&
+        old?.today === s.today &&
+        old?.linked === s.linked &&
+        old?.until === s.until
+      )
+        return;
+      if (old?.role !== s.role) return nav("home");
+      if (old?.today !== s.today) return nav("home");
+      if (
+        ["pair", "team", "home", "growth"].includes(screen) ||
+        (screen === "mail" &&
+          !main.querySelector("input:checked,input:focus")) ||
+        s.role === "waiting"
+      )
+        render();
+      else warn("새 소식이 있어요. 메뉴를 다시 누르면 확인할 수 있어요.");
+      return;
+    }
+    if (["answer", "next"].includes(op)) put(draftKey, "", tab);
+    if (s.finished) {
+      finished = s.finished;
+      nav("finish");
+      return;
+    }
+    if (op === "interest") {
+      busy = false;
+      return await send("start", { kind: "mission" });
+    }
+    if (op === "say") {
+      storyReply = selected;
+      selected = null;
+    }
+    if (op === "story") selected = null;
+    const dest = {
+      setup: "home",
+      login: "home",
+      join: "home",
+      invite: "pair",
+      confirm: "home",
+      revoke: "home",
+      skip: "interest",
+      start: "question",
+      answer: "question",
+      next: "question",
+      hint: "question",
+      quiz: "mail",
+      settings: "home",
+    };
+    nav(dest[op] || (op === "read" && screen === "login" ? "home" : screen));
+    if (op === "confirm") warn("아이 기기와 연결됐어요.");
+    if (op === "send") warn("아이의 연습 목록에 담았어요.");
+    if (op === "card") warn("편지를 보냈어요.");
+    if (op === "assign") warn("복습을 보냈어요.");
+    if (op === "practice") warn("답을 보냈어요.");
+  } finally {
+    if (silent) polling = false;
+    else {
+      busy = false;
+      main.setAttribute("aria-busy", "false");
+    }
+  }
+}
+document.addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (!button || busy) return;
+  if (button.hasAttribute("data-echo-toggle")) echo = !echo;
+  const { go, op, payload } = button.dataset;
+  if (op) return send(op, JSON.parse(payload));
+  if (!go) return;
+  if (go === "exit") {
+    clear();
+    return nav("home");
+  }
+  if (go === "refresh") return send("read");
+  if (go === "newPair") return send("invite");
+  if (go === "start") {
+    if (!s.child.diagnosed) return nav("diagnosis");
+    if (!s.child.interest) return nav("interest");
+    return send("start", { kind: "mission" });
+  }
+  if (go === "continueStory" || go === "story") {
+    storyReply = "";
+    selected = null;
+    return nav("story");
+  }
+  if (go.startsWith("pick-") || go.startsWith("review-")) {
+    selected = go.split("-")[1];
+    review = go.startsWith("review-");
+    answerTiles = [];
+    hinted = false;
+    return nav("story");
+  }
+  if (go.startsWith("tile-")) {
+    answerTiles.push(Number(go.split("-")[1]));
+    if (
+      answerTiles.length === lib.story[selected].chunks.length &&
+      answerTiles.some((i, n) => i !== n)
+    ) {
+      hinted = true;
+      answerTiles = [];
+    }
+    return render();
+  }
+  if (go === "help") {
+    hinted = true;
+    return render();
+  }
+  if (go === "reset") {
+    answerTiles = [];
+    return render();
+  }
+  nav(go);
+  if (["growth", "mail", "team", "pair", "home"].includes(go)) poll();
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const op = e.target.dataset.op;
+  const fd = new FormData(e.target);
+  const data = Object.fromEntries(fd);
+  if (op === "login") {
+    data.token = data.token.trim();
+    if (isDirect && fd.has("repeat")) {
+      if (data.token !== data.repeat || data.token.length < 8)
+        return warn("8자 이상으로 두 비밀번호를 똑같이 입력하세요.");
+      data.enroll = true;
+      delete data.repeat;
+    }
+  }
+  if (op === "erase") data.confirm = data.confirm.trim();
+  if (op === "setup") data.consent = fd.has("consent");
+  if (op === "join") data.code = data.code.replace(/\s+/g, "");
+  if (op === "assign") {
+    data.words = fd.getAll("words");
+    if (data.words.length < 1 || data.words.length > 3)
+      return warn("단어를 1~3개 선택해 주세요.");
+  }
+  if (op === "answer" && !data.value?.trim())
+    return warn("답을 쓰거나 선택해 주세요.");
+  send(op, data);
+});
+main.addEventListener("input", (e) => {
+  if (screen === "question" && s?.question && e.target.name === "value")
+    put(draftKey, JSON.stringify({ id: qid(), value: e.target.value }), tab);
+});
+function poll() {
+  if (s && token && !document.hidden && !busy) send("read", {}, true);
+}
+setInterval(() => {
+  if (
+    ["team", "mail", "home", "growth", "pair"].includes(screen) ||
+    s?.role === "waiting"
+  )
+    poll();
+}, 3800);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) poll();
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
+});
+window.addEventListener("storage", (e) => {
+  if (e.key === todayKey && e.newValue !== token) location.reload();
+});
+window.addEventListener("winglish:ended", () => {
+  clear();
+  nav("home");
+  warn("보호자와의 연결이 종료됐어요.");
+});
+if (window !== window.top)
+  main.textContent = "가족 사이트를 새 창에서 열어 주세요.";
+else if (token) send("read");
+else nav("home");

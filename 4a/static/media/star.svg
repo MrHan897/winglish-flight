@@ -1,0 +1,11 @@
+<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="gold" x2=".2" y2="1"><stop stop-color="#fffa85"/><stop offset=".54" stop-color="#ffd03d"/><stop offset="1" stop-color="#ff941d"/></linearGradient>
+<path id="s" d="M54 14Q64 -1 74 14L88 39 115 44Q130 47 119 61L99 82 101 109Q102 123 87 117L64 105 39 117Q23 123 26 106L29 82 9 61Q-2 47 14 44L40 39Z"/>
+</defs>
+<use href="#s" fill="#eb7e23" transform="translate(0 5)"/><use href="#s" fill="url(#gold)" stroke="#ffbb27" stroke-width="2"/>
+<path d="M47 41 59 20Q64 11 69 20M15 52 32 49" fill="none" stroke="#fffac5" stroke-width="6" stroke-linecap="round"/>
+<g fill="#794122"><ellipse cx="47" cy="66" rx="4" ry="6"/><ellipse cx="81" cy="66" rx="4" ry="6"/></g>
+<path d="M55 76Q64 86 73 76" stroke="#794122" fill="none" stroke-width="4" stroke-linecap="round"/>
+<g fill="#ff8f59"><ellipse cx="38" cy="76" rx="7" ry="4"/><ellipse cx="90" cy="76" rx="7" ry="4"/></g>
+</svg>
