@@ -464,3 +464,21 @@ footer a {
   padding: 13px 18px;
   font-size: 16px;
 }
+.cloud-choice {
+  padding: 13px 16px;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--pale);
+  word-break: keep-all;
+}
+.cloud-choice a {
+  display: inline-block;
+  font-weight: 750;
+  color: var(--deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#top:has(nav) + .cloud-choice {
+  display: none;
+}
