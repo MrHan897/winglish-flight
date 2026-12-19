@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'sha256-acHZMVdrc83ZjpzeJOU5u1k3bmKE/Lq3TEtxWYYQ8qc=' 'sha256-84bhWITPxFbVQPKipKt5zVoI1h86rCt4bcswoO07e9k='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
+      content="default-src 'none'; script-src 'self' 'sha256-acHZMVdrc83ZjpzeJOU5u1k3bmKE/Lq3TEtxWYYQ8qc=' 'sha256-fdNtfC7TxYWbkXFcVAcGs41DXdXwTvkieQhn4KKhwv0='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
     />
     <title>윙글리시 4-A 클라우드 · 우리 가족 영어 여행</title>
     <link rel="icon" href="static/app/mark.svg" />
@@ -109,11 +109,12 @@
     <script>// A click must receive its own reply. The nonce is temporary, never an
 // account credential, and is neither stored nor carried in the URL.
 window.verifyWinglishRoute = async function () {
-  const failure = (message) => ({ message });
-  if (navigator.onLine === false)
-    return failure(
-      "인터넷 연결이 꺼져 있어요. 연결을 켜고 다시 확인해 주세요.",
-    );
+  // A browser's offline hint can be stale. Only the actual request tells us
+  // whether the family server can be reached.
+  const failure = (message, networkFailure = false) => ({
+    message,
+    networkFailure,
+  });
   let timer;
   try {
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
@@ -154,12 +155,18 @@ window.verifyWinglishRoute = async function () {
     return { connection: result.connection, checkedAt: result.checkedAt };
   } catch (error) {
     if (error.name === "AbortError")
-      return failure("10초 동안 응답이 없었어요. 인터넷 연결을 확인해 주세요.");
+      return failure(
+        "10초 동안 응답이 없었어요. Wi-Fi나 모바일 데이터를 확인해 주세요.",
+        true,
+      );
     if (error instanceof SyntaxError)
       return failure(
         "서버의 응답 형식이 달라요. Safari나 Chrome에서 다시 열어 주세요.",
       );
-    return failure("서버 응답을 받지 못했어요. 인터넷 연결을 확인해 주세요.");
+    return failure(
+      "서버 응답을 받지 못했어요. Wi-Fi나 모바일 데이터를 확인해 주세요.",
+      true,
+    );
   } finally {
     clearTimeout(timer);
   }

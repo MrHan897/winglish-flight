@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OtNcEWN30E3BlOLQBIVMkD5Y+UhvdnLAwzvUc2eQjcE='; style-src 'sha256-9fDPzO576OCWehE8FZTXyM38qdMUKCMN7TgGnjTAFlY='; img-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iQWAoMjKuVJEtN2OEkBtUCLSEzcs03B+h6gkNBT7uio='; style-src 'sha256-9fDPzO576OCWehE8FZTXyM38qdMUKCMN7TgGnjTAFlY='; img-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'" />
     <title>서울 서버 연결 확인 · 윙글리시</title>
     <style>* {
   box-sizing: border-box;
@@ -149,7 +149,7 @@ footer a {
         <strong id="receipt" hidden></strong>
         <p id="detail">Safari나 Chrome에서 열거나 아래 링크로 접속 번호를 확인하세요.</p>
       </section>
-      <a id="next" class="primary" href="./phone.html" hidden>보호자 설정 열기</a>
+      <a id="next" class="primary" href="./phone.html?v=11" hidden>보호자 설정 열기</a>
       <button id="verify" type="button" hidden>서울 서버 연결 확인</button>
       <footer>
         <p>연결되지 않으면 Safari나 Chrome에서 이 페이지를 열어 주세요. Wi-Fi와 모바일 데이터 중 다른 연결로도 시도할 수 있어요.</p>
@@ -159,11 +159,12 @@ footer a {
     <script>// A click must receive its own reply. The nonce is temporary, never an
 // account credential, and is neither stored nor carried in the URL.
 window.verifyWinglishRoute = async function () {
-  const failure = (message) => ({ message });
-  if (navigator.onLine === false)
-    return failure(
-      "인터넷 연결이 꺼져 있어요. 연결을 켜고 다시 확인해 주세요.",
-    );
+  // A browser's offline hint can be stale. Only the actual request tells us
+  // whether the family server can be reached.
+  const failure = (message, networkFailure = false) => ({
+    message,
+    networkFailure,
+  });
   let timer;
   try {
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
@@ -204,12 +205,18 @@ window.verifyWinglishRoute = async function () {
     return { connection: result.connection, checkedAt: result.checkedAt };
   } catch (error) {
     if (error.name === "AbortError")
-      return failure("10초 동안 응답이 없었어요. 인터넷 연결을 확인해 주세요.");
+      return failure(
+        "10초 동안 응답이 없었어요. Wi-Fi나 모바일 데이터를 확인해 주세요.",
+        true,
+      );
     if (error instanceof SyntaxError)
       return failure(
         "서버의 응답 형식이 달라요. Safari나 Chrome에서 다시 열어 주세요.",
       );
-    return failure("서버 응답을 받지 못했어요. 인터넷 연결을 확인해 주세요.");
+    return failure(
+      "서버 응답을 받지 못했어요. Wi-Fi나 모바일 데이터를 확인해 주세요.",
+      true,
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -223,6 +230,8 @@ window.verifyWinglishRoute = async function () {
   const receipt = document.getElementById("receipt");
   const next = document.getElementById("next");
   let attempt = 0;
+  let retryOnReconnect = false;
+  let reconnects = 0;
   function display(state, headline, message, code = "") {
     result.dataset.state = state;
     title.textContent = headline;
@@ -240,6 +249,7 @@ window.verifyWinglishRoute = async function () {
   }
   function reset() {
     attempt++;
+    retryOnReconnect = false;
     display(
       "ready",
       "휴대폰에서 확인해 주세요",
@@ -251,13 +261,27 @@ window.verifyWinglishRoute = async function () {
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) reset();
   });
-  button.addEventListener("click", async () => {
+  // Only retry an explicitly requested, credential-free check, at most once.
+  // An online event can arrive before the in-flight request finishes failing.
+  window.addEventListener("online", () => {
+    reconnects++;
+    if (retryOnReconnect) check(false);
+  });
+  button.addEventListener("click", () => check(true));
+  async function check(allowRetry) {
+    retryOnReconnect = false;
+    const before = reconnects;
     const current = ++attempt;
-    display("pending", "서울 서버에 요청했어요", "최대 10초 정도 걸려요.");
+    display("pending", "서울 서버에 연결하고 있어요", "최대 10초 정도 걸려요.");
     const answer = await window.verifyWinglishRoute();
     if (attempt !== current) return;
     if (!answer.connection) {
-      display("error", "연결을 확인하지 못했어요", answer.message);
+      retryOnReconnect = allowRetry && answer.networkFailure;
+      if (retryOnReconnect && before !== reconnects) return check(false);
+      const hint = retryOnReconnect
+        ? " 연결이 돌아오면 이 화면에서 한 번 더 확인해요."
+        : "";
+      display("error", "연결을 확인하지 못했어요", answer.message + hint);
       return;
     }
     const time = new Date(answer.checkedAt + 9 * 3600_000)
@@ -265,7 +289,7 @@ window.verifyWinglishRoute = async function () {
       .slice(0, 19)
       .replace("T", " ");
     display("ok", "접속 번호", "서울 시간 " + time, answer.connection);
-  });
+  }
 })();
 </script>
   </body>
