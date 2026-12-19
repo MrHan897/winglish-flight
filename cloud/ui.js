@@ -8,7 +8,7 @@ const phoneEntry = isDirect
   : '<a class="phone-entry" href="./phone.html">휴대폰 접속 번호 확인</a>';
 const directCheck = isDirect
   ? ""
-  : '<a class="phone-entry" href="' +
+  : '<a class="phone-entry" href="./check.html">서울 서버 연결 확인</a><a class="phone-entry" href="' +
     (document.getElementById("direct-connection")?.href ||
       endpoint + "/connection") +
     '" target="_blank" rel="noopener noreferrer">서버에서 접속 번호 직접 보기</a>';
@@ -203,15 +203,15 @@ async function recheckPhone(button) {
   button.textContent = "확인 중";
   warn();
   try {
-    const fresh = await probeConnection();
+    const fresh = window.verifyWinglishRoute
+      ? await window.verifyWinglishRoute()
+      : await probeConnection();
     if (!fresh.connection) {
       stamp.classList.add("offline");
       stamp.querySelector(".phone-server span").textContent = "연결 확인 실패";
       stamp.querySelector(".phone-reference span").textContent =
         "이전 접속 번호";
-      return warn(
-        "서버가 응답하지 않아요. 네트워크를 확인하고 다시 눌러 주세요.",
-      );
+      return warn(fresh.message || "응답을 받지 못했어요. 다시 확인해 주세요.");
     }
     const read = await api({ op: "read", token, checkRegistration: true });
     serverProbe = fresh;
