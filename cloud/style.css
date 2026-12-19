@@ -646,3 +646,20 @@ footer a {
 .mail-nudge p {
   font-size: 16px;
 }
+.server-stamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 12px 14px;
+  background: #e6f8f1;
+  color: #136048;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: 14px;
+}
+.server-stamp time {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 14px;
+}
