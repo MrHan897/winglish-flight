@@ -663,3 +663,132 @@ footer a {
   font-weight: 500;
   font-size: 14px;
 }
+
+/* Keep the non-secret server reference in view while the keyboard is open. */
+.phone-boot:not([hidden]) {
+  max-width: 540px;
+  margin: 18px auto;
+  padding: 20px;
+  border-radius: 16px;
+  background: white;
+  line-height: 1.6;
+}
+.phone-boot b,
+.phone-boot noscript {
+  display: block;
+}
+.phone-boot b {
+  font: bold 19px/1.8 monospace;
+  color: #135a4b;
+}
+.phone-entry,
+.phone-boot a {
+  display: block;
+  text-align: center;
+  color: var(--deep);
+  text-decoration: underline;
+  padding: 12px 4px;
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.family-welcome .phone-entry {
+  width: fit-content;
+  margin: 0 auto;
+}
+.phone-stamp {
+  position: sticky;
+  top: max(5px, env(safe-area-inset-top));
+  z-index: 5;
+  display: block;
+  padding: 10px 14px;
+  border: 1px solid #afe5d6;
+  background: #e9faf4;
+  box-shadow: 0 3px 9px #16365310;
+}
+.phone-stamp.offline {
+  background: #fff9eb;
+  border-color: #f1cc83;
+}
+.phone-stamp.offline :is(.phone-server, .phone-reference, .connection-code) {
+  color: #744500;
+}
+.phone-server,
+.phone-reference {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.phone-reference {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  margin-top: 5px;
+}
+.connection-code {
+  font:
+    bold clamp(17px, 5vw, 22px)/1.2 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  color: #093e35;
+  white-space: nowrap;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.phone-reference button {
+  color: #125b4b;
+  font-size: 14px;
+  padding: 0 11px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #96cabb;
+  background: white;
+}
+.phone-stamp [data-phone-warning]:not([hidden]) {
+  font-size: 15px;
+  background: #fff5cf;
+  color: #633800;
+  padding: 7px;
+  line-height: 1.4;
+  border-radius: 9px;
+  margin-top: 6px;
+}
+.phone-stamp ~ form :is(input, button) {
+  scroll-margin-top: 150px;
+}
+@media (max-width: 490px) {
+  .phone-server,
+  .phone-server time {
+    font-size: 13px;
+  }
+  .phone-reference {
+    grid-template-columns: 1fr auto;
+    row-gap: 1px;
+  }
+  .phone-reference button {
+    grid-area: 1/2/3/3;
+  }
+  .phone-reference span {
+    font-size: 13px;
+  }
+  .phone-reference .connection-code {
+    font-size: clamp(17px, 5.4vw, 22px);
+  }
+  .phone-stamp {
+    padding: 10px 12px;
+  }
+}
+@media (max-height: 460px) {
+  .phone-server {
+    display: none;
+  }
+  .phone-stamp {
+    padding: 4px 10px;
+  }
+  .phone-reference {
+    margin-top: 0;
+  }
+}

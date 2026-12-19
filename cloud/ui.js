@@ -1,8 +1,17 @@
 import { lib, endpoint } from "./library.js";
 import { levels, bands, icons, messages, moods, topics } from "./shared.js";
 const isDirect = endpoint === "peer";
-const directMode = isDirect ? await import("./direct.js") : null;
-const device = isDirect ? null : await import("./device.js");
+let directMode;
+const phone = isDirect ? null : window.winglishPhone;
+const phoneEntry = isDirect
+  ? ""
+  : '<a class="phone-entry" href="./phone.html">휴대폰 접속 번호 확인</a>';
+const directCheck = isDirect
+  ? ""
+  : '<a class="phone-entry" href="' +
+    (document.getElementById("direct-connection")?.href ||
+      endpoint + "/connection") +
+    '" target="_blank" rel="noopener noreferrer">서버에서 접속 번호 직접 보기</a>';
 const main = document.querySelector("#main"),
   topbar = document.querySelector("#top"),
   notice = document.querySelector("#notice");
@@ -99,13 +108,21 @@ let selected = null,
   review = false,
   finished = "",
   polling = false;
-const stop = window.attachModelAudio(document.body);
+// An unavailable optional player must never prevent a guardian connection.
+const stop = window.attachModelAudio?.(document.body) || (() => {});
 const parent = () => s?.role === "parent";
 function warn(text = "") {
+  const inline = main.querySelector("[data-phone-warning]");
+  if (inline) {
+    inline.textContent = text;
+    inline.hidden = !text;
+  }
   notice.textContent = text;
-  notice.hidden = !text;
+  notice.hidden = Boolean(inline) || !text;
 }
 function audio(text) {
+  if (!window.attachModelAudio)
+    return "<p>음원을 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.</p>";
   const src = lib.audio[text];
   if (!src) return "";
   const [file, label, replay] = src;
@@ -156,24 +173,76 @@ const addressInput =
 let registrationCheck = null;
 let resumeCheck = false;
 let serverProbe = null;
-const connectionStamp = () =>
-  serverProbe?.connection
-    ? '<div class="server-stamp">' +
-      icon("lock-keyhole") +
-      "<span>가족 서버 연결됨 · " +
-      esc(serverName) +
-      "</span><time>" +
-      esc(kst(serverProbe.checkedAt)) +
-      "</time><strong>접속 번호 " +
-      esc(serverProbe.connection) +
-      "</strong></div>"
-    : "";
+async function probeConnection() {
+  // The GET also works without the cross-origin JSON POST preflight.
+  // Older servers and browsers can still use the original connection check.
+  const early = await phone?.next();
+  return early || api({ op: "connection" });
+}
+function connectionStamp() {
+  if (!serverProbe?.connection) return "";
+  return `<div class="server-stamp phone-stamp">
+    <div class="phone-server"><span>가족 서버 연결됨 · ${esc(serverName)}</span><time>${esc(kst(serverProbe.checkedAt))}</time></div>
+    <div class="phone-reference"><span>접속 번호</span> <strong class="connection-code">${esc(serverProbe.connection)}</strong>
+    <button type="button" data-go="recheckPhone" aria-label="접속 다시 확인">다시 확인</button></div>
+    <p data-phone-warning role="status" hidden></p>
+  </div>`;
+}
+async function recheckPhone(button) {
+  if (busy || !serverProbe) return;
+  // If there are no inputs to protect, refresh the entire result, including
+  // any browser error shown after a successful reachability check.
+  if (!main.querySelector("form"))
+    return inspectRegistration(
+      screen === "firstMail",
+      ["connect", "connectSent"].includes(screen),
+    );
+  const stamp = button.closest(".phone-stamp");
+  busy = true;
+  button.disabled = true;
+  button.textContent = "확인 중";
+  warn();
+  try {
+    const fresh = await probeConnection();
+    if (!fresh.connection) {
+      stamp.classList.add("offline");
+      stamp.querySelector(".phone-server span").textContent = "연결 확인 실패";
+      stamp.querySelector(".phone-reference span").textContent =
+        "이전 접속 번호";
+      return warn(
+        "서버가 응답하지 않아요. 네트워크를 확인하고 다시 눌러 주세요.",
+      );
+    }
+    const read = await api({ op: "read", token, checkRegistration: true });
+    serverProbe = fresh;
+    stamp.outerHTML = connectionStamp();
+    if (read.error)
+      return warn(
+        "접속 번호는 받았지만 등록 상태를 확인하지 못했어요. " +
+          (errors[read.error] || errors.server),
+      );
+    if (read.role && read.role !== "parent") return warn(errors.emailDevice);
+    if (read.checkedAt) {
+      registrationCheck = read;
+      if (read.role) s = read;
+    }
+  } finally {
+    busy = false;
+    if (button.isConnected) {
+      button.disabled = false;
+      button.textContent = "다시 확인";
+    }
+    main
+      .querySelector('[data-go="recheckPhone"]')
+      ?.focus({ preventScroll: true });
+  }
+}
 function connectPanel(check, stamp) {
   if (check.loginRequired)
     return solo(
       "보호자 비밀번호 저장",
       stamp +
-        "<p>첫 설정 메일을 받았지만 등록이 끝나지 않았다면 여기서 이어가세요. 시작 번호는 보호자 파일 맨 위에 있어요.</p>" +
+        "<p>위 접속 번호는 연결 확인용이에요. 아래에는 보호자 파일 맨 위에 있는 시작 번호 16자리를 입력하세요.</p>" +
         form(
           "login",
           inviteField +
@@ -239,6 +308,7 @@ function registrationPanel() {
         "<p>" +
         esc(errors[check?.error] || errors.server) +
         "</p>" +
+        directCheck +
         checkAgain +
         back,
     );
@@ -337,8 +407,8 @@ async function inspectRegistration(first = false, connecting = false) {
   main.textContent = "가족 서버에서 등록 상태를 확인하고 있어요.";
   warn();
   try {
-    if (connecting || !first) {
-      serverProbe = await api({ op: "connection" });
+    if (connecting || !first || phone) {
+      serverProbe = await probeConnection();
       if (connecting && !serverProbe.connection) {
         registrationCheck = { error: "server" };
         return nav("connect");
@@ -496,7 +566,7 @@ function guardianLogin() {
     return solo(
       "보호자 로그인",
       `${form("login", passwordField("비밀번호", "password") + rememberChoice, "로그인")}
-       <div class="first-login"><p>처음 오셨나요?</p>${btn("비밀번호 만들기", "enroll")}</div>
+       ${phoneEntry}<div class="first-login"><p>처음 오셨나요?</p>${btn("비밀번호 만들기", "enroll")}</div>
        <div class="login-links">${btn("비밀번호를 잊었어요", "forgot", "quiet")}${btn("처음으로", "home", "quiet")}</div>`,
     );
   const reset = screen === "recover";
@@ -551,7 +621,7 @@ function guest() {
     );
   return `<section class="family-welcome">${lead("비행기 여행 · 7개 미션", "우리 가족의<br>영어 여행", "평일엔 듣고 말하고,<br>주말엔 배운 단어를 떠올려요.")}
  <nav>${jump(isDirect && !directMode.existing() ? "보호자 시작" : "보호자 로그인", "login", "3", isDirect ? "아이와 연결하고 응원을 보내요." : "아이와 연결하고 학습 기록을 봐요.")}${jump("아이 기기 연결", "join", "7", "보호자가 만든 번호를 입력해요.")}</nav>
- <p class="welcome-notice">${icon("lock-keyhole")}${isDirect ? "두 기기에서 같은 주소를 여세요. 연결 중에는 보호자 화면을 켜 두세요." : "연결 후엔 보호자 화면을 꺼도 아이가 혼자 공부할 수 있어요."}</p></section>`;
+ <p class="welcome-notice">${icon("lock-keyhole")}${isDirect ? "두 기기에서 같은 주소를 여세요. 연결 중에는 보호자 화면을 켜 두세요." : "연결 후엔 보호자 화면을 꺼도 아이가 혼자 공부할 수 있어요."}</p>${phoneEntry}</section>`;
 }
 const pics = () =>
   `<div data-pics>${s.pictures.map((x) => `<div>${pic(x)}${icons[x]}</div>`).join("")}</div>`;
@@ -1105,6 +1175,7 @@ function render() {
         }[screen] || overview;
   }
   main.innerHTML = show();
+  phone?.finish();
   if (isDirect && parent()) {
     const label = main.querySelector("input[name=confirm]")?.parentElement;
     if (label) label.firstChild.nodeValue = "보호자 비밀번호";
@@ -1225,7 +1296,7 @@ async function api(input) {
       let timeout;
       try {
         input = await Promise.race([
-          device.signed(input),
+          import("./device.js").then((device) => device.signed(input)),
           new Promise((_, reject) => {
             timeout = setTimeout(() => reject(Error("device")), 8000);
           }),
@@ -1550,6 +1621,7 @@ document.addEventListener("click", (e) => {
     return nav("home");
   }
   if (go === "inspect") return inspectRegistration();
+  if (go === "recheckPhone") return recheckPhone(button);
   if (go === "connect") return inspectRegistration(false, true);
   if (go === "firstMail") return inspectRegistration(true);
   if (go === "refresh") return send("read");
@@ -1803,6 +1875,8 @@ function startApp() {
     const mode = new URL(location.href).searchParams.get("guardian");
     if (
       mode === "connect" ||
+      phone?.phone ||
+      location.pathname.endsWith("/phone.html") ||
       (!mode && ["connect", "connectSent"].includes(screen))
     ) {
       history.replaceState(null, "", location.pathname);
@@ -1826,4 +1900,13 @@ function startApp() {
     return nav("forgot");
   nav("home");
 }
-startApp();
+if (isDirect) {
+  import("./direct.js")
+    .then((module) => {
+      directMode = module;
+      startApp();
+    })
+    .catch(() => {
+      main.textContent = "가족 연결을 불러오지 못했어요. 새로고침해 주세요.";
+    });
+} else startApp();

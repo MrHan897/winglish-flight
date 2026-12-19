@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'sha256-acHZMVdrc83ZjpzeJOU5u1k3bmKE/Lq3TEtxWYYQ8qc='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
+    />
+    <title>윙글리시 4-A 클라우드 · 우리 가족 영어 여행</title>
+    <link rel="icon" href="static/app/mark.svg" />
+    <link rel="stylesheet" href="static/app/site.css" />
+    <link rel="stylesheet" href="static/app/flight.css" />
+    <link rel="stylesheet" href="static/app/online.css" />
+    <link rel="stylesheet" href="style.css?v=9" />
+    <script src="static/app/model-audio.js" defer></script>
+    <script type="module" src="ui.js?v=9"></script>
+  </head>
+  <body>
+    <aside id="phone-boot" class="phone-boot" role="status">
+      <strong id="phone-stage">윙글리시 가족 서버 확인</strong>
+      <b id="early-number"></b>
+      <p id="phone-advice">아래 링크에서는 로그인 없이 접속 번호만 확인할 수 있어요.</p>
+      <a id="direct-connection" href="https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish/connection?forceFunctionRegion=ap-northeast-2" target="_blank" rel="noreferrer noopener">서버에서 접속 번호 직접 보기</a>
+      <noscript>보호자 설정을 사용하려면 Safari나 Chrome에서 자바스크립트를 켜 주세요.</noscript>
+    </aside>
+    <script>// Run independently of the lesson modules, audio player and IndexedDB.
+// Only accept a number returned by the server, never one from the URL or storage.
+(function () {
+  "use strict";
+  var box = document.getElementById("phone-boot");
+  var address = document.getElementById("direct-connection").href;
+  var onPhone = /\/phone\.html$/.test(location.pathname);
+  var requested =
+    onPhone || /[?&]guardian=(connect|check|mail)(&|$)/.test(location.search);
+  if (!requested) box.hidden = true;
+  if (!window.Promise) return;
+
+  function probe() {
+    return new Promise(function (done) {
+      var req = new XMLHttpRequest();
+      req.open("GET", address, true);
+      req.setRequestHeader("Accept", "application/json");
+      req.timeout = 8000;
+      req.onload = function () {
+        try {
+          var data = JSON.parse(req.responseText);
+          if (
+            req.status === 200 &&
+            typeof data.connection === "string" &&
+            /^[A-F0-9]{12}$/.test(data.connection) &&
+            typeof data.checkedAt === "number" &&
+            isFinite(data.checkedAt)
+          ) {
+            return done(data);
+          }
+        } catch (ignored) {}
+        done(null);
+      };
+      req.onerror =
+        req.ontimeout =
+        req.onabort =
+          function () {
+            done(null);
+          };
+      req.send();
+    }).catch(function () {
+      return null;
+    });
+  }
+
+  var initial;
+  var timer;
+  if (requested) {
+    box.hidden = false;
+    var label = document.getElementById("phone-stage");
+    label.textContent = "가족 서버에 연결하고 있어요.";
+    initial = probe().then(function (info) {
+      label.textContent = info
+        ? "가족 서버 연결됨"
+        : "가족 서버 응답을 받지 못했어요.";
+      if (info)
+        document.getElementById("early-number").textContent =
+          "접속 번호 " + info.connection;
+      return info;
+    });
+    timer = setTimeout(function () {
+      document.getElementById("phone-advice").textContent =
+        "입력 화면이 열리지 않으면 Safari나 Chrome에서 다시 열어 주세요.";
+    }, 9000);
+  }
+  window.winglishPhone = {
+    phone: onPhone,
+    next: function () {
+      var request = initial || probe();
+      initial = null;
+      return request;
+    },
+    finish: function () {
+      box.hidden = true;
+      clearTimeout(timer);
+    },
+  };
+})();
+</script>
+    <header id="top"></header>
+    <p id="notice" role="status" hidden></p>
+    <main id="main" tabindex="-1">
+      윙글리시 4-A를 열고 있어요.
+      <noscript>브라우저에서 자바스크립트를 켜 주세요.</noscript>
+    </main>
+    <footer>
+      <button data-go="privacy">개인정보 안내</button
+      ><button data-go="sources">음성 출처</button><a href="../">기존 체험판</a>
+    </footer>
+  </body>
+</html>
