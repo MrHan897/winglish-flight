@@ -582,3 +582,29 @@ footer a {
   font-size: 15px;
   padding-inline: 4px;
 }
+
+.first-login {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+  padding-top: 16px;
+}
+.first-login p,
+.login-links .quiet {
+  font-size: 15px;
+}
+.login-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.login-links .quiet {
+  padding-inline: 6px;
+}
+.key-help summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--deep);
+}

@@ -113,6 +113,48 @@ function audio(text) {
   return `<div data-audio-scope><div class="listen audio-row"><button type="button" ${controls}>${icon("volume-2")}${label} 두 번 듣기</button><button type="button" ${controls} data-rate="0.75">더 느리게</button>
  <button type="button" role="switch" aria-checked="${echo}" data-echo-toggle>따라 말할 시간</button><button type="button" hidden data-stop-listening>멈추기</button></div><span role="status" class="audio-status"></span></div>`;
 }
+const passwordField = (label, name, fresh = false) =>
+  `<label>${label}<input name="${name}" type="password" autocomplete="${fresh ? "new-password" : "current-password"}" autocapitalize="none" spellcheck="false" maxlength="128" required></label>`;
+const passwordFields = () =>
+  passwordField("새 비밀번호", "newPassword", true) +
+  '<p class="login-hint">10자 이상으로 기억하기 쉬운 나만의 문장을 써 보세요.</p>' +
+  passwordField("새 비밀번호 확인", "repeat", true);
+const rememberChoice =
+  '<label class="choice"><input name="remember" type="checkbox" checked>이 기기에서 자동 로그인</label><p class="login-hint">보호자만 쓰는 기기에서 켜 주세요.</p>';
+function guardianLogin() {
+  if (screen === "login")
+    return solo(
+      "보호자 로그인",
+      `${form("login", passwordField("비밀번호", "password") + rememberChoice, "로그인")}
+       <div class="first-login"><p>처음 오셨나요?</p>${btn("비밀번호 만들기", "enroll")}</div>
+       <div class="login-links">${btn("비밀번호를 잊었어요", "recover", "quiet")}${btn("처음으로", "home", "quiet")}</div>`,
+    );
+  const reset = screen === "recover";
+  const owner = reset
+    ? '<label>보호자 열쇠<input name="token" autocomplete="off" autocapitalize="none" spellcheck="false" type="password" maxlength="128" required></label>'
+    : '<label>보호자 시작 번호<input name="token" inputmode="numeric" type="password" maxlength="24" placeholder="숫자 16자리" autocomplete="one-time-code" required></label>';
+  const info = reset
+    ? `<p>보호자 열쇠로 본인 확인 후 새 비밀번호를 정하세요. 아이의 학습 기록과 연결은 그대로 유지돼요.</p>
+       ${vault ? `<details class="key-help"><summary>보호자 열쇠 찾기</summary><p><a href="${vault}" target="_blank" rel="noopener noreferrer">Supabase 보관함 열기 ↗</a><br><b>winglish_parent</b> 옆 눈 모양을 누르고 값을 복사하세요. 관리자 비밀번호나 다른 키를 넣지 마세요.</p></details>` : ""}`
+    : "<p>보호자 전용 파일의 시작 번호는 처음 한 번만 필요해요. 다음부터는 비밀번호로 로그인하세요.</p>";
+  return solo(
+    reset ? "비밀번호 재설정" : "비밀번호 만들기",
+    `${info}${form("login", owner + passwordFields() + rememberChoice, reset ? "재설정하고 로그인" : "저장하고 시작하기")}
+    ${btn("로그인으로 돌아가기", "login", "secondary")}
+    ${reset ? "" : btn("시작 번호가 없어요", "recover", "quiet")}`,
+  );
+}
+function passwordSettings() {
+  return solo(
+    s.passwordSet ? "비밀번호 변경" : "비밀번호 만들기",
+    form(
+      "changePassword",
+      (s.passwordSet ? passwordField("현재 비밀번호", "currentPassword") : "") +
+        passwordFields(),
+      "비밀번호 저장",
+    ) + btn("돌아가기", "settings"),
+  );
+}
 function guest() {
   if (screen === "login" && isDirect) {
     const present = directMode.existing();
@@ -128,24 +170,8 @@ function guest() {
  ${btn("처음으로", "home")}`,
     );
   }
-  if (!isDirect && ["login", "recover"].includes(screen)) {
-    const recover = screen === "recover";
-    const field = recover
-      ? '<label>보호자 열쇠<input name="token" autocomplete="current-password" autocapitalize="none" spellcheck="false" type="password" maxlength="128" required></label>'
-      : '<label>보호자 시작 번호<input name="token" inputmode="numeric" type="password" maxlength="24" placeholder="숫자 16자리" autocomplete="one-time-code" required></label>';
-    const keep =
-      '<label class="choice"><input name="remember" type="checkbox" checked>이 기기에서 자동 로그인</label>';
-    const info = recover
-      ? `<p>기기를 바꾸거나 로그아웃한 뒤에는 보호자 열쇠로 다시 들어오세요. 이전 보호자 기기는 로그아웃돼요.</p>
-        ${vault ? `<div class="key-help"><a href="${vault}" target="_blank" rel="noopener noreferrer">보호자 열쇠 찾기 ↗</a><p>Supabase에서 <b>winglish_parent</b> 옆 눈 모양을 누르고 값을 복사하세요. 계정 비밀번호나 다른 키를 넣지 마세요.</p></div>` : ""}`
-      : "<p>처음 한 번만 보호자 전용 안내문의 번호를 입력하세요. 자동 로그인을 켜면 다음부터 바로 열려요.</p>";
-    return solo(
-      recover ? "보호자 열쇠로 로그인" : "보호자 로그인",
-      `${info}${form("login", field + keep + '<p class="login-hint">보호자만 쓰는 기기에서 켜 주세요.</p>', "로그인")}
-      ${recover ? btn("시작 번호로 돌아가기", "login") : btn("보호자 열쇠로 로그인", "recover")}
-      ${btn("처음으로", "home", "quiet")}`,
-    );
-  }
+  if (!isDirect && ["login", "enroll", "recover"].includes(screen))
+    return guardianLogin();
   if (screen === "join")
     return solo(
       "아이 기기 연결",
@@ -202,7 +228,14 @@ function settings() {
         select("level", "시작 난이도", levels, s.child.level) +
         "<p>진행 중인 수업은 그대로 두고 다음 수업부터 반영해요. 첫 수준 확인을 마치면 추천 난이도가 적용돼요.</p>",
       "설정 저장",
-    ) + btn("가족 기록 삭제", "erase", "quiet"),
+    ) +
+      (isDirect
+        ? ""
+        : btn(
+            s.passwordSet ? "비밀번호 변경" : "비밀번호 만들기",
+            "passwordSettings",
+          )) +
+      btn("가족 기록 삭제", "erase", "quiet"),
   );
 }
 function overview() {
@@ -617,7 +650,7 @@ function privacy() {
     "개인정보 안내",
     `<p>한 가족이 별명 ‘하늘’로 연습해요. 실제 이름, 이메일, 생년월일, 학교, 위치, 목소리는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
  <h2>사이트와 학습 기록</h2><p>GitHub Pages는 웹 화면과 음원 파일을 제공합니다. GitHub는 방문자의 IP를 기록할 수 있어요. 가족 기기 연결과 응답은 서울 지역 Supabase 프로젝트에서 처리해요. 서비스 운영을 위해 접속 정보가 처리될 수 있어요.</p>
- <p>보호자 전용 열쇠는 프로젝트 안에서 만들어 별도의 암호화 보관함에 보관해요. 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요.</p>
+ <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비밀번호 재설정과 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요. 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요.</p>
  <h2>연결과 삭제</h2><p>자동 로그인을 선택한 보호자와 연결한 아이 기기는 한 대씩 유지해요. 브라우저에 기기 확인용 키와 로그인 정보를 저장해요. 자동 로그인을 끄면 보호자는 현재 탭에서 최대 12시간 동안만 사용할 수 있어요. 보호자 시작 번호는 첫 등록에만, 아이 연결 번호는 5분 안에 한 번만 쓸 수 있어요. 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 20개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요. 보호자가 로그아웃해도 연결된 아이 기기는 계속 이용할 수 있어요.</p>
  <p>보호자는 연결 관리에서 아이 기기를 끊고, 학습 설정에서 학습 기록과 연결을 모두 삭제할 수 있어요. 다시 시작할 때 쓰는 보호자 열쇠는 프로젝트의 Vault에 유지해요. 기존 기기와 PC판의 데이터는 자동으로 옮기지 않아요.</p>${btn("홈으로", "home")}`,
   );
@@ -638,7 +671,7 @@ function render() {
     show = () =>
       solo(
         parent() ? "로그아웃할까요?" : "연결을 종료할까요?",
-        `<p>${parent() ? (isDirect ? "아이 기기의 학습도 멈춰요. 다음에는 이 기기에서 보호자 비밀번호로 다시 로그인하세요." : "자동 로그인이 해제돼요. 다음에는 보호자 열쇠가 필요해요. 아이 기기는 계속 연결돼요.") : "다시 들어올 때 보호자가 만든 번호가 필요해요."}</p>${act("네, 종료할게요", "signout")}${btn("취소", "home")}`,
+        `<p>${parent() ? (isDirect ? "아이 기기의 학습도 멈춰요. 다음에는 이 기기에서 보호자 비밀번호로 다시 로그인하세요." : s.passwordSet ? "다음에는 보호자 비밀번호로 로그인하세요. 아이 기기는 계속 연결돼요." : "아직 비밀번호가 없어요. 로그아웃 전에 학습 설정에서 비밀번호를 만들면 다음에 바로 로그인할 수 있어요.") : "다시 들어올 때 보호자가 만든 번호가 필요해요."}</p>${act("네, 종료할게요", "signout")}${btn("취소", "home")}`,
       );
   if (typeof show !== "function") {
     if (!s) show = guest;
@@ -652,7 +685,14 @@ function render() {
           mail,
           story,
           ...(parent()
-            ? { growth, pair, revoke: pair, settings, erase: settings }
+            ? {
+                growth,
+                pair,
+                revoke: pair,
+                settings,
+                erase: settings,
+                ...(!isDirect ? { passwordSettings } : {}),
+              }
             : { diagnosis, question, finish, interest, exams }),
         }[screen] || overview;
   }
@@ -712,7 +752,12 @@ const errors = {
   device:
     "기기 정보를 저장할 수 없어요. 일반 브라우저에서 사이트 저장을 허용한 뒤 다시 시도하세요.",
   activation:
-    "시작 번호 16자리를 확인해 주세요. 번호를 다섯 번 틀리면 보호자 열쇠로 로그인할 수 있어요.",
+    "시작 번호 16자리를 확인해 주세요. 다섯 번 틀리면 ‘시작 번호가 없어요’를 눌러 주세요.",
+  credentials: "비밀번호를 확인해 주세요.",
+  locked:
+    "비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 시도해 주세요. 아이의 학습은 계속할 수 있어요.",
+  weak: "비밀번호는 10자 이상으로, 시작 번호나 단순한 숫자 반복을 피해 만들어 주세요.",
+  different: "현재 비밀번호와 다른 비밀번호를 정해 주세요.",
   clock: "기기 날짜와 시간을 자동으로 설정한 후 다시 시도해 주세요.",
   server: "가족 서버와 연결할 수 없어요. 잠시 후 다시 확인해 주세요.",
   invalid:
@@ -772,6 +817,8 @@ async function send(op, data = {}, silent = false) {
     result = await api({ token, version: s?.version, ...data, op });
     if (silent && (busy || stamp !== token || old !== s)) return;
     if (result.error) {
+      if (op === "changePassword" && result.version && s)
+        s.version = result.version;
       if (isDirect && result.error === "offline" && s && !parent()) {
         if (op === "signout") {
           clear();
@@ -805,11 +852,11 @@ async function send(op, data = {}, silent = false) {
         isDirect && result.error === "auth"
           ? "비밀번호와 기기 연결을 확인해 주세요."
           : op === "login" && data.activate && result.error === "auth"
-            ? "사용할 수 없는 시작 번호예요. 이미 등록했거나 번호가 만료됐다면 보호자 열쇠로 로그인하세요."
+            ? "이미 등록했다면 비밀번호로 로그인하세요. 시작 번호가 만료됐다면 ‘시작 번호가 없어요’를 눌러 주세요."
             : !isDirect &&
                 result.error === "auth" &&
                 !["login", "erase"].includes(op)
-              ? "이 기기의 연결이 종료됐어요. 보호자는 열쇠로 로그인하고 아이는 새 번호로 연결해 주세요."
+              ? "이 기기의 연결이 종료됐어요. 보호자는 비밀번호로 로그인하고 아이는 새 번호로 연결해 주세요."
               : errors[result.error] || errors.server,
       );
       return;
@@ -885,12 +932,16 @@ async function send(op, data = {}, silent = false) {
       hint: "question",
       quiz: "mail",
       settings: "home",
+      changePassword: "settings",
     };
     const resumeHome =
       op === "read" &&
-      (["login", "recover"].includes(screen) ||
+      (["login", "recover", "enroll"].includes(screen) ||
         (screen === "finish" && !finished));
     nav(dest[op] || (resumeHome ? "home" : screen));
+    if (op === "changePassword") warn("새 비밀번호를 저장했어요.");
+    if (op === "login" && data.newPassword)
+      warn("비밀번호를 저장했어요. 다음부터 비밀번호로 로그인하세요.");
     if (op === "confirm")
       warn(
         isDirect
@@ -969,23 +1020,31 @@ document.addEventListener("submit", (e) => {
   const op = e.target.dataset.op;
   const fd = new FormData(e.target);
   const data = Object.fromEntries(fd);
-  if (op === "login") {
+  if (op === "login" && isDirect) {
     data.token = data.token.trim();
-    if (!isDirect) {
-      data.remember = fd.has("remember");
-      if (screen !== "recover") {
-        data.activate = true;
-        data.token = data.token.replace(/[\s-]/g, "");
-        if (!/^\d{16}$/.test(data.token))
-          return warn("보호자 시작 번호 16자리를 입력해 주세요.");
-      }
-    }
-    if (isDirect && fd.has("repeat")) {
+    if (fd.has("repeat")) {
       if (data.token !== data.repeat || data.token.length < 8)
         return warn("8자 이상으로 두 비밀번호를 똑같이 입력하세요.");
       data.enroll = true;
       delete data.repeat;
     }
+  }
+  if (!isDirect && op === "login") {
+    data.remember = fd.has("remember");
+    if (screen === "enroll") {
+      data.activate = true;
+      data.token = data.token.replace(/[\s-]/g, "");
+      if (!/^\d{16}$/.test(data.token))
+        return warn("보호자 시작 번호 16자리를 입력해 주세요.");
+    } else if (screen === "recover") data.token = data.token.trim();
+    else data.method = "password";
+  }
+  if (!isDirect && fd.has("newPassword")) {
+    if (Array.from(data.newPassword.normalize("NFC").trim()).length < 10)
+      return warn(errors.weak);
+    if (data.newPassword !== data.repeat)
+      return warn("두 비밀번호가 일치하지 않아요. 다시 확인해 주세요.");
+    delete data.repeat;
   }
   if (op === "erase") data.confirm = data.confirm.trim();
   if (op === "setup") data.consent = fd.has("consent");
