@@ -576,3 +576,9 @@ footer a {
 #top:has(nav) + .cloud-choice {
   display: none;
 }
+
+.login-hint {
+  margin-top: -9px;
+  font-size: 15px;
+  padding-inline: 4px;
+}
