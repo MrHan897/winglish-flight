@@ -155,31 +155,106 @@ const addressInput =
 // the address, or an authenticated result across tabs or page reloads.
 let registrationCheck = null;
 let resumeCheck = false;
+let serverProbe = null;
+const connectionStamp = () =>
+  serverProbe?.connection
+    ? '<div class="server-stamp">' +
+      icon("lock-keyhole") +
+      "<span>가족 서버 연결됨 · " +
+      esc(serverName) +
+      "</span><time>" +
+      esc(kst(serverProbe.checkedAt)) +
+      "</time><strong>접속 번호 " +
+      esc(serverProbe.connection) +
+      "</strong></div>"
+    : "";
+function connectPanel(check, stamp) {
+  if (check.loginRequired)
+    return solo(
+      "보호자 비밀번호 저장",
+      stamp +
+        "<p>첫 설정 메일을 받았지만 등록이 끝나지 않았다면 여기서 이어가세요. 시작 번호는 보호자 파일 맨 위에 있어요.</p>" +
+        form(
+          "login",
+          inviteField +
+            addressInput +
+            passwordFields() +
+            '<p class="login-hint">처음 메일을 받은 주소를 입력하세요. 서버에서 저장을 확인한 뒤 이 주소로 인증과 비밀번호 재설정을 위한 메일 한 통을 보내요.</p>' +
+            rememberChoice,
+          "비밀번호 저장하고 메일 받기",
+        ) +
+        btn("이미 저장했다면 로그인하고 확인", "inspect") +
+        btn("처음 메일부터 받기", "firstMail", "quiet"),
+    );
+  if (parent() && s.passwordSet && s.setupRecoveryPending) {
+    const sent = screen === "connectSent" && dispatch;
+    return solo(
+      "비밀번호 저장 확인",
+      stamp +
+        "<p>가족 서버에 비밀번호가 저장됐어요.</p>" +
+        (sent
+          ? '<div class="mail-tip"><strong>접수번호 ' +
+            esc(dispatch.reference) +
+            "</strong><br>" +
+            esc(kst(dispatch.acceptedAt)) +
+            " · Supabase에서 메일 요청을 받았어요.</div>"
+          : "") +
+        (s.emailBinding === "pending"
+          ? '<div class="mail-instruction">' +
+            icon("mail") +
+            "<div><strong>메일에서 이메일 인증하기</strong><p>15분 안에 Supabase의 최신 메일에서 Confirm email address 또는 Log In을 누르세요. 복구 이메일이 연결되고 새 비밀번호 설정 화면이 열려요. 방금 저장한 비밀번호를 유지하려면 변경하지 않아도 돼요.</p></div></div>" +
+            btn("인증 상태 다시 확인", "connect", "primary") +
+            '<details class="key-help"><summary>메일이 오지 않았나요?</summary><p>스팸함을 확인하세요. 새로 요청하면 이전 링크는 만료돼요.</p>' +
+            retryBindingForm() +
+            "</details>"
+          : "<p>복구 이메일 인증이 남았어요. 처음 요청한 이메일과 방금 저장한 비밀번호를 입력하세요.</p>" +
+            retryBindingForm()) +
+        btn("보호자 홈", "home", "quiet"),
+    );
+  }
+  return "";
+}
+function retryBindingForm() {
+  return form(
+    "bindEmail",
+    addressInput + passwordField("윙글리시 비밀번호", "currentPassword"),
+    "인증과 재설정 메일 받기",
+  );
+}
 function registrationPanel() {
+  const connecting = ["connect", "connectSent"].includes(screen);
   const checkAgain = btn(
     "다시 확인",
-    screen === "firstMail" ? "firstMail" : "inspect",
+    connecting ? "connect" : screen === "firstMail" ? "firstMail" : "inspect",
     "secondary",
   );
   const back = btn(parent() ? "보호자 홈" : "처음으로", "home", "quiet");
   const check = registrationCheck;
   if (!check?.checkedAt || check.error)
     return solo(
-      "저장 상태를 확인하지 못했어요",
-      "<p>" +
+      serverProbe?.connection
+        ? "이 브라우저에서 확인하지 못했어요"
+        : "저장 상태를 확인하지 못했어요",
+      connectionStamp() +
+        "<p>" +
         esc(errors[check?.error] || errors.server) +
         "</p>" +
         checkAgain +
         back,
     );
   const stamp =
+    connectionStamp() ||
     '<div class="server-stamp">' +
-    icon("lock-keyhole") +
-    "<span>가족 서버 연결됨 · " +
-    esc(serverName) +
-    "</span><time>" +
-    esc(kst(check.checkedAt)) +
-    " 확인</time></div>";
+      icon("lock-keyhole") +
+      "<span>가족 서버 연결됨 · " +
+      esc(serverName) +
+      "</span><time>" +
+      esc(kst(check.checkedAt)) +
+      " 확인</time></div>";
+  if (connecting) {
+    const connect = connectPanel(check, stamp);
+    if (connect) return connect;
+  }
   if (check.loginRequired && screen === "firstMail")
     return solo(
       "이메일로 처음 설정하기",
@@ -206,6 +281,7 @@ function registrationPanel() {
           "로그인하고 확인",
         ) +
         btn("비밀번호를 잊었어요", "forgot", "quiet") +
+        btn("첫 설정 메일을 받은 뒤 이어하기", "connect") +
         '<div class="first-login"><p>클라우드에서 처음 설정하시나요?</p>' +
         btn("시작 번호로 처음 등록하기", "enroll") +
         "</div>" +
@@ -252,14 +328,22 @@ function registrationPanel() {
     stamp + "<p>" + esc(summary) + "</p>" + action + checkAgain + back,
   );
 }
-async function inspectRegistration(first = false) {
+async function inspectRegistration(first = false, connecting = false) {
   if (isDirect || busy) return;
   busy = true;
   registrationCheck = null;
+  serverProbe = null;
   main.setAttribute("aria-busy", "true");
   main.textContent = "가족 서버에서 등록 상태를 확인하고 있어요.";
   warn();
   try {
+    if (connecting || !first) {
+      serverProbe = await api({ op: "connection" });
+      if (connecting && !serverProbe.connection) {
+        registrationCheck = { error: "server" };
+        return nav("connect");
+      }
+    }
     const check = () => api({ op: "read", token, checkRegistration: true });
     let fresh = await check();
     if (fresh.error === "auth" && token) {
@@ -271,13 +355,21 @@ async function inspectRegistration(first = false) {
       nav("home");
       return warn(errors.emailDevice);
     }
-    if (fresh.role === "parent" && !fresh.configured) {
+    if (fresh.role === "parent" && fresh.setupRecoveryPending)
+      connecting = true;
+    if (fresh.role === "parent" && !fresh.configured && !connecting) {
       resumeCheck = true;
       return nav("home");
     }
     resumeCheck = fresh.loginRequired === true;
     registrationCheck = fresh;
-    nav(first && !parent() ? "firstMail" : "registration");
+    nav(
+      connecting
+        ? "connect"
+        : first && !parent()
+          ? "firstMail"
+          : "registration",
+    );
   } finally {
     busy = false;
     main.setAttribute("aria-busy", "false");
@@ -958,7 +1050,11 @@ function render() {
   topbar.innerHTML = `<div><button class="brand" data-go="home"><span class="toy toy-logo"></span>윙글리시</button><span class="edition">${isDirect ? "4-A" : "4-A 클라우드"}</span>${nav}${s ? btn(parent() ? "로그아웃" : "연결 종료", "leave", "quiet") : '<span class="badge">가족 영어</span>'}</div>`;
   const common = { privacy, sources };
   if (!isDirect && (!s || parent()))
-    common.firstMail = common.registration = registrationPanel;
+    common.connectSent =
+      common.connect =
+      common.firstMail =
+      common.registration =
+        registrationPanel;
   let show = common[screen];
   if (
     !isDirect &&
@@ -1038,13 +1134,23 @@ function render() {
 const qid = () =>
   token.slice(0, 8) + "-" + s.question.id + "-" + s.question.position;
 function nav(to) {
-  if (!["registration", "firstMail"].includes(to)) registrationCheck = null;
+  if (!["registration", "firstMail", "connect", "connectSent"].includes(to)) {
+    registrationCheck = null;
+    serverProbe = null;
+  }
   if (to === "home" && !s) resumeCheck = false;
   if (to !== "resetPassword") {
     resetTicket = "";
     initialPassword = requireInvite = false;
   }
-  if (!["emailConfirm", "recoveryConfirm", "firstMailConfirm"].includes(to))
+  if (
+    ![
+      "emailConfirm",
+      "recoveryConfirm",
+      "firstMailConfirm",
+      "connectSent",
+    ].includes(to)
+  )
     dispatch = null;
   warn();
   screen = to;
@@ -1064,6 +1170,8 @@ function clear() {
   put(draftKey, "", tab);
 }
 const errors = {
+  passwordSave:
+    "비밀번호가 서버에 저장됐는지 확인하지 못했어요. 다시 로그인해 확인하세요.",
   email: "보호자 이메일 주소를 확인해 주세요.",
   mailSave:
     "서버에 복구 이메일이 저장됐는지 다시 확인해 주세요. 기존 비밀번호는 그대로예요.",
@@ -1113,7 +1221,19 @@ async function api(input) {
       storage.setItem(space + ".probe", "1");
       storage.removeItem(space + ".probe");
     }
-    input = await device.signed(input);
+    if (input.op !== "connection") {
+      let timeout;
+      try {
+        input = await Promise.race([
+          device.signed(input),
+          new Promise((_, reject) => {
+            timeout = setTimeout(() => reject(Error("device")), 8000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
   } catch {
     return { error: "device" };
   }
@@ -1133,6 +1253,12 @@ async function api(input) {
       },
     );
     const body = await response.json();
+    if (input.op === "connection")
+      return response.ok &&
+        /^[A-F0-9]{12}$/.test(body.connection) &&
+        Number.isSafeInteger(body.checkedAt)
+        ? body
+        : { error: "server" };
     return body.role ||
       body.error ||
       body.exit ||
@@ -1163,6 +1289,11 @@ async function send(op, data = {}, silent = false) {
     result = await api({ token, version: s?.version, ...data, op });
     if (silent && (busy || stamp !== token || old !== s)) return;
     if (result.error) {
+      if (
+        result.error === "mailMismatch" &&
+        (data.setupEmail || data.resetAfterBind)
+      )
+        return warn("첫 설정 메일을 처음 요청한 이메일 주소를 확인해 주세요.");
       if (
         ["changePassword", "bindEmail", "removeEmail", "sendReset"].includes(
           op,
@@ -1256,6 +1387,35 @@ async function send(op, data = {}, silent = false) {
     if (result.code) code = result.code;
     if (!result.until || result.pictures) code = "";
     s = result;
+    if (op === "login" && data.setupEmail) {
+      // The session was just issued. Read it back from storage on the service
+      // before submitting a separate authenticated mail request.
+      const fresh = await api({ op: "read", token, checkRegistration: true });
+      if (
+        !result.passwordSavedAt ||
+        fresh.role !== "parent" ||
+        !fresh.passwordSet ||
+        !fresh.setupRecoveryPending ||
+        !fresh.checkedAt
+      ) {
+        registrationCheck = { error: "passwordSave" };
+        return nav("connect");
+      }
+      s = registrationCheck = fresh;
+      resumeCheck = false;
+      nav("connect");
+      busy = false;
+      return await send("bindEmail", {
+        email: data.setupEmail,
+        currentPassword: data.newPassword,
+        resetAfterBind: true,
+      });
+    }
+    if (op === "bindEmail" && data.resetAfterBind) return nav("connectSent");
+    if (op === "login" && s.setupRecoveryPending) {
+      busy = false;
+      return await inspectRegistration(false, true);
+    }
     if (
       resumeCheck &&
       parent() &&
@@ -1390,6 +1550,7 @@ document.addEventListener("click", (e) => {
     return nav("home");
   }
   if (go === "inspect") return inspectRegistration();
+  if (go === "connect") return inspectRegistration(false, true);
   if (go === "firstMail") return inspectRegistration(true);
   if (go === "refresh") return send("read");
   if (go === "newPair") return send("invite");
@@ -1438,6 +1599,12 @@ document.addEventListener("submit", (e) => {
   const op = e.target.dataset.op;
   const fd = new FormData(e.target);
   const data = Object.fromEntries(fd);
+  if (
+    !isDirect &&
+    ["connect", "connectSent"].includes(screen) &&
+    op === "bindEmail"
+  )
+    data.resetAfterBind = true;
   if (op === "login" && isDirect) {
     data.token = data.token.trim();
     if (fd.has("repeat")) {
@@ -1450,7 +1617,8 @@ document.addEventListener("submit", (e) => {
   if (
     !isDirect &&
     (op === "beginEnrollment" ||
-      (op === "login" && (screen === "enroll" || requireInvite)))
+      (op === "login" &&
+        (screen === "enroll" || screen === "connect" || requireInvite)))
   ) {
     data.token = data.token.replace(/[\s-]/g, "");
     if (!/^\d{16}$/.test(data.token))
@@ -1461,8 +1629,12 @@ document.addEventListener("submit", (e) => {
     if (screen === "resetPassword" && resetTicket) {
       data.method = "email";
       data.resetTicket = resetTicket;
-    } else if (screen === "enroll") {
+    } else if (screen === "enroll" || screen === "connect") {
       data.activate = true;
+      if (screen === "connect") {
+        data.setupEmail = data.email;
+        delete data.email;
+      }
     } else if (screen === "recover") data.token = data.token.trim();
     else data.method = "password";
   }
@@ -1616,13 +1788,26 @@ async function openEmailReturn(authCode) {
 }
 function startApp() {
   if (window !== window.top) {
-    main.textContent = "가족 사이트를 새 창에서 열어 주세요.";
+    main.innerHTML = solo(
+      "보호자 브라우저에서 열기",
+      "<p>이 미리보기에서는 로그인이나 비밀번호 저장을 할 수 없어요. Safari 또는 Chrome에서 열어 주세요.</p>" +
+        '<a target="_blank" rel="noopener noreferrer" href="' +
+        esc(location.href) +
+        '">새 창에서 열기</a>',
+    );
     return;
   }
   if (!isDirect) {
     const authCode = takeEmailReturn();
     if (authCode !== null) return openEmailReturn(authCode);
     const mode = new URL(location.href).searchParams.get("guardian");
+    if (
+      mode === "connect" ||
+      (!mode && ["connect", "connectSent"].includes(screen))
+    ) {
+      history.replaceState(null, "", location.pathname);
+      return inspectRegistration(false, true);
+    }
     const first =
       mode === "mail" ||
       (!mode && ["firstMail", "firstMailConfirm"].includes(screen));
