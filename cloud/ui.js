@@ -121,13 +121,102 @@ const passwordFields = () =>
   passwordField("새 비밀번호 확인", "repeat", true);
 const rememberChoice =
   '<label class="choice"><input name="remember" type="checkbox" checked>이 기기에서 자동 로그인</label><p class="login-hint">보호자만 쓰는 기기에서 켜 주세요.</p>';
+// Only the screen name survives a refresh. Addresses, mail links and
+// short-lived reset grants never go to browser storage.
+let resetTicket = "",
+  callbackCode = "";
+if (!isDirect && window === window.top) {
+  const url = new URL(location.href);
+  if (url.searchParams.has("code") || url.searchParams.has("error")) {
+    callbackCode = url.searchParams.get("code") || "";
+    history.replaceState(null, "", url.pathname);
+  }
+}
+const addressInput =
+  '<label>보호자 이메일<input type="email" name="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com" required></label>';
+function emailSettings() {
+  const linked = s.recoveryEmail;
+  if (screen === "removeEmail")
+    return solo(
+      "복구 이메일을 해제할까요?",
+      `<p>${esc(linked)} 주소로 더 이상 비밀번호를 재설정할 수 없어요. 아이의 연결과 학습 기록은 유지돼요.</p>` +
+        form(
+          "removeEmail",
+          passwordField("현재 비밀번호", "currentPassword"),
+          "해제하기",
+        ) +
+        btn("취소", "settings"),
+    );
+  return solo(
+    linked ? "복구 이메일 변경" : "복구 이메일 등록",
+    `<p>${linked ? `현재 주소는 <b>${esc(linked)}</b>예요. 새 주소를 인증한 뒤 변경돼요.` : "비밀번호를 잊어도 이메일 인증으로 다시 정할 수 있어요."}</p>
+    <p class="mail-tip"><strong>Supabase 프로젝트에 등록된 보호자 이메일</strong>을 사용하세요. 무료 메일은 해당 주소로만 보낼 수 있어요.</p>` +
+      form(
+        "bindEmail",
+        addressInput +
+          passwordField("현재 윙글리시 비밀번호", "currentPassword") +
+          '<p class="login-hint">인증을 위해 보호자 이메일을 Supabase Auth에 등록해요. 아이 이메일은 입력하지 마세요.</p>',
+        "인증 메일 받기",
+      ) +
+      btn("돌아가기", "settings", "secondary") +
+      (linked ? btn("복구 이메일 해제", "removeEmail", "quiet") : ""),
+  );
+}
+function emailFlow() {
+  const back = parent() ? "settings" : "login";
+  if (screen === "resetPassword" && resetTicket)
+    return solo(
+      "새 비밀번호 설정",
+      '<p class="mail-tip">이메일을 확인했어요. 이 창에서 10분 안에 새 비밀번호를 정하세요. 아이 기기와 학습 기록은 그대로 유지돼요.</p>' +
+        form("login", passwordFields() + rememberChoice, "재설정하고 로그인") +
+        btn("취소", back, "quiet"),
+    );
+  if (["emailConfirm", "recoveryConfirm"].includes(screen)) {
+    const bind = screen === "emailConfirm" && parent();
+    if (callbackCode)
+      return solo(
+        "이메일 인증",
+        "<p>직접 요청한 메일이라면 아래 버튼을 눌러 인증을 마치세요.</p>" +
+          form("checkEmail", "", "이메일 인증하기") +
+          btn("취소", back, "quiet"),
+      );
+    return solo(
+      "메일함을 확인해 주세요",
+      (bind
+        ? "<p>보호자 이메일로 인증 메일을 보냈어요.</p>"
+        : "<p>등록한 주소와 일치하면 인증 메일이 도착해요.</p>") +
+        `<ol class="mail-steps"><li>Supabase에서 온 최신 메일을 열어요.</li><li>메일 속 인증 버튼을 열기 전에 길게 눌러 <strong>링크 복사</strong>를 선택해요. PC에서는 마우스 오른쪽 버튼을 누르세요.</li><li>15분 안에 아래 칸에 붙여넣어 주세요.</li></ol>` +
+        form(
+          "checkEmail",
+          '<label>메일 인증 링크<input type="text" name="link" autocomplete="off" inputmode="url" maxlength="2048" autocapitalize="none" spellcheck="false" placeholder="여기에 링크 붙여넣기" required></label>',
+          "이메일 인증하기",
+        ) +
+        '<details class="key-help"><summary>메일이 안 오거나 링크를 이미 눌렀나요?</summary><p>인증 버튼을 눌러 빈 화면이 열렸다면 주소창의 전체 주소를 복사해 위 칸에 붙여넣으세요. 주소는 다른 사람에게 공유하지 마세요.</p><p>스팸함과 이메일 주소를 확인하세요. 무료 메일은 시간당 최대 2통이에요. 한도에 도달하면 한 시간 뒤에 다시 시도해 주세요.</p></details>' +
+        btn(
+          "주소 확인 · 다시 요청",
+          bind ? "emailSettings" : "forgot",
+          "secondary",
+        ) +
+        btn("돌아가기", back, "quiet"),
+    );
+  }
+  return solo(
+    "이메일로 비밀번호 찾기",
+    "<p>학습 설정에서 인증한 보호자 이메일을 입력하세요. 메일로 본인을 확인한 뒤 새 비밀번호를 정할 수 있어요.</p>" +
+      form("requestRecovery", addressInput, "인증 메일 받기") +
+      btn("이미 메일을 받았어요", "recoveryConfirm", "secondary") +
+      (parent()
+        ? btn("돌아가기", "settings", "quiet")
+        : `<div class="login-links">${btn("이메일을 사용할 수 없어요", "recover", "quiet")}${btn("로그인으로", "login", "quiet")}</div>`),
+  );
+}
 function guardianLogin() {
   if (screen === "login")
     return solo(
       "보호자 로그인",
       `${form("login", passwordField("비밀번호", "password") + rememberChoice, "로그인")}
        <div class="first-login"><p>처음 오셨나요?</p>${btn("비밀번호 만들기", "enroll")}</div>
-       <div class="login-links">${btn("비밀번호를 잊었어요", "recover", "quiet")}${btn("처음으로", "home", "quiet")}</div>`,
+       <div class="login-links">${btn("비밀번호를 잊었어요", "forgot", "quiet")}${btn("처음으로", "home", "quiet")}</div>`,
     );
   const reset = screen === "recover";
   const owner = reset
@@ -152,7 +241,9 @@ function passwordSettings() {
       (s.passwordSet ? passwordField("현재 비밀번호", "currentPassword") : "") +
         passwordFields(),
       "비밀번호 저장",
-    ) + btn("돌아가기", "settings"),
+    ) +
+      (s.recoveryEmail ? btn("비밀번호를 잊었어요", "forgot", "quiet") : "") +
+      btn("돌아가기", "settings"),
   );
 }
 function guest() {
@@ -235,6 +326,15 @@ function settings() {
             s.passwordSet ? "비밀번호 변경" : "비밀번호 만들기",
             "passwordSettings",
           )) +
+      (!isDirect && s.passwordSet
+        ? (s.recoveryEmail
+            ? `<p class="mail-tip">복구 이메일 · <strong>${esc(s.recoveryEmail)}</strong></p>`
+            : "") +
+          btn(
+            s.recoveryEmail ? "복구 이메일 변경" : "복구 이메일 등록",
+            "emailSettings",
+          )
+        : "") +
       btn("가족 기록 삭제", "erase", "quiet"),
   );
 }
@@ -278,7 +378,8 @@ function overview() {
           : btn("오늘 미션 시작", "start", "primary");
   return `<section class="family-welcome">${hero}
  <div class="flightstrip panel"><div><b>비행기 여행 ${o.completed} / 7</b><progress value="${o.completed}" max="7"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
- <nav>${jump("가족 우체국", "mail", "3", "서로 영어로 마음을 전해요.")}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>`;
+ <nav>${jump("가족 우체국", "mail", "3", "서로 영어로 마음을 전해요.")}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>
+ ${parent() && !isDirect && s.passwordSet && !s.recoveryEmail ? `<div class="mail-nudge"><p>비밀번호를 잊어도 이메일로 다시 정할 수 있어요.</p>${btn("복구 이메일 등록", "emailSettings", "secondary")}</div>` : ""}`;
 }
 function diagnosis() {
   return solo(
@@ -648,9 +749,9 @@ function privacy() {
 
   return solo(
     "개인정보 안내",
-    `<p>한 가족이 별명 ‘하늘’로 연습해요. 실제 이름, 이메일, 생년월일, 학교, 위치, 목소리는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
+    `<p>한 가족이 별명 ‘하늘’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치, 목소리는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
  <h2>사이트와 학습 기록</h2><p>GitHub Pages는 웹 화면과 음원 파일을 제공합니다. GitHub는 방문자의 IP를 기록할 수 있어요. 가족 기기 연결과 응답은 서울 지역 Supabase 프로젝트에서 처리해요. 서비스 운영을 위해 접속 정보가 처리될 수 있어요.</p>
- <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비밀번호 재설정과 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요. 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요.</p>
+ <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비상 복구와 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요.</p><h2>복구 이메일 · 선택 사항</h2><p>주소를 등록하면 Supabase Auth가 보호자 이메일로 본인 확인 메일을 보내요. 앱 서버는 인증 계정 번호, 주소 확인값과 일부 가린 주소를 관리하고 아이에게는 보내지 않아요. 학습 설정에서 해제하거나 가족 기록을 지우면 연결된 인증 계정 삭제도 요청해요. 인증을 끝내지 않은 주소는 관리자가 Supabase Auth에서 별도로 삭제할 수 있어요.</p><h2>학습 정보</h2><p> 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요.</p>
  <h2>연결과 삭제</h2><p>자동 로그인을 선택한 보호자와 연결한 아이 기기는 한 대씩 유지해요. 브라우저에 기기 확인용 키와 로그인 정보를 저장해요. 자동 로그인을 끄면 보호자는 현재 탭에서 최대 12시간 동안만 사용할 수 있어요. 보호자 시작 번호는 첫 등록에만, 아이 연결 번호는 5분 안에 한 번만 쓸 수 있어요. 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 20개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요. 보호자가 로그아웃해도 연결된 아이 기기는 계속 이용할 수 있어요.</p>
  <p>보호자는 연결 관리에서 아이 기기를 끊고, 학습 설정에서 학습 기록과 연결을 모두 삭제할 수 있어요. 다시 시작할 때 쓰는 보호자 열쇠는 프로젝트의 Vault에 유지해요. 기존 기기와 PC판의 데이터는 자동으로 옮기지 않아요.</p>${btn("홈으로", "home")}`,
   );
@@ -667,6 +768,14 @@ function render() {
   topbar.innerHTML = `<div><button class="brand" data-go="home"><span class="toy toy-logo"></span>윙글리시</button><span class="edition">${isDirect ? "4-A" : "4-A 클라우드"}</span>${nav}${s ? btn(parent() ? "로그아웃" : "연결 종료", "leave", "quiet") : '<span class="badge">가족 영어</span>'}</div>`;
   const common = { privacy, sources };
   let show = common[screen];
+  if (
+    !isDirect &&
+    (!s || parent()) &&
+    ["forgot", "emailConfirm", "recoveryConfirm", "resetPassword"].includes(
+      screen,
+    )
+  )
+    show = emailFlow;
   if (screen === "leave" && s)
     show = () =>
       solo(
@@ -691,7 +800,13 @@ function render() {
                 revoke: pair,
                 settings,
                 erase: settings,
-                ...(!isDirect ? { passwordSettings } : {}),
+                ...(!isDirect
+                  ? {
+                      passwordSettings,
+                      emailSettings,
+                      removeEmail: emailSettings,
+                    }
+                  : {}),
               }
             : { diagnosis, question, finish, interest, exams }),
         }[screen] || overview;
@@ -726,6 +841,8 @@ function render() {
 const qid = () =>
   token.slice(0, 8) + "-" + s.question.id + "-" + s.question.position;
 function nav(to) {
+  if (to !== "resetPassword") resetTicket = "";
+  if (!["recoveryConfirm", "emailConfirm"].includes(to)) callbackCode = "";
   warn();
   screen = to;
   render();
@@ -744,6 +861,17 @@ function clear() {
   put(draftKey, "", tab);
 }
 const errors = {
+  email: "보호자 이메일 주소를 확인해 주세요.",
+  emailLink:
+    "인증 링크가 올바르지 않거나 만료됐어요. 최신 메일의 링크를 복사해 주세요.",
+  mailLimit:
+    "메일 발송 횟수를 초과했어요. 1분 뒤 다시 시도하고, 2통을 받았다면 한 시간 뒤에 요청하세요.",
+  mailAddress:
+    "이 주소로 보낼 수 없어요. Supabase 프로젝트에 등록된 보호자 이메일을 사용해 주세요.",
+  mailDelivery:
+    "인증 메일을 보내지 못했어요. Supabase 계정 이메일과 발송 한도를 확인해 주세요.",
+  mailCleanup:
+    "앱에서 이메일을 해제했지만 인증 계정 삭제를 확인하지 못했어요. Supabase의 Authentication → Users에서 확인해 주세요.",
   offline:
     "보호자 화면이 열려 있는지 확인해 주세요. 같은 Wi-Fi에서 인터넷 연결과 번호를 확인하고 다시 시도해 주세요.",
   same: "이미 보호자용으로 설정한 브라우저예요. 아이 기기에서 같은 주소를 열어 주세요.",
@@ -795,7 +923,14 @@ async function api(input) {
       },
     );
     const body = await response.json();
-    return body.role || body.error || body.exit ? body : { error: "server" };
+    return body.role ||
+      body.error ||
+      body.exit ||
+      body.mailRequested ||
+      body.resetTicket ||
+      body.emailVerified
+      ? body
+      : { error: "server" };
   } catch {
     return { error: "server" };
   } finally {
@@ -817,8 +952,16 @@ async function send(op, data = {}, silent = false) {
     result = await api({ token, version: s?.version, ...data, op });
     if (silent && (busy || stamp !== token || old !== s)) return;
     if (result.error) {
-      if (op === "changePassword" && result.version && s)
+      if (
+        ["changePassword", "bindEmail", "removeEmail"].includes(op) &&
+        result.version &&
+        s
+      )
         s.version = result.version;
+      if (result.error === "emailLink" && (callbackCode || op === "login")) {
+        callbackCode = "";
+        nav(op === "login" ? "forgot" : "recoveryConfirm");
+      }
       if (isDirect && result.error === "offline" && s && !parent()) {
         if (op === "signout") {
           clear();
@@ -861,9 +1004,28 @@ async function send(op, data = {}, silent = false) {
       );
       return;
     }
+    if (result.mailRequested) return nav("recoveryConfirm");
+    if (result.resetTicket) {
+      resetTicket = result.resetTicket;
+      return nav("resetPassword");
+    }
+    if (result.emailVerified) {
+      if (parent()) {
+        const fresh = await api({ token, op: "read" });
+        if (fresh.role) s = fresh;
+      }
+      nav(parent() ? "settings" : "login");
+      warn(
+        result.mailCleanupFailed
+          ? errors.mailCleanup
+          : "복구 이메일을 인증했어요. 비밀번호를 잊으면 이메일로 다시 정할 수 있어요.",
+      );
+      return;
+    }
     if (result.exit) {
       clear();
       nav("home");
+      if (result.mailCleanupFailed) warn(errors.mailCleanup);
       return;
     }
     if (result.token) {
@@ -871,6 +1033,7 @@ async function send(op, data = {}, silent = false) {
       const temporary =
         !isDirect && result.role === "parent" && !result.remembered;
       put(temporary ? tempKey : todayKey, token, temporary ? tab : undefined);
+      if (temporary) put(todayKey, "");
       if (!isDirect && !temporary) {
         put(tempKey, "", tab);
         navigator.storage?.persist?.().catch(() => {});
@@ -933,12 +1096,20 @@ async function send(op, data = {}, silent = false) {
       quiz: "mail",
       settings: "home",
       changePassword: "settings",
+      bindEmail: "emailConfirm",
+      removeEmail: "settings",
     };
     const resumeHome =
       op === "read" &&
       (["login", "recover", "enroll"].includes(screen) ||
         (screen === "finish" && !finished));
     nav(dest[op] || (resumeHome ? "home" : screen));
+    if (op === "removeEmail")
+      warn(
+        result.mailCleanupFailed
+          ? errors.mailCleanup
+          : "복구 이메일을 해제했어요.",
+      );
     if (op === "changePassword") warn("새 비밀번호를 저장했어요.");
     if (op === "login" && data.newPassword)
       warn("비밀번호를 저장했어요. 다음부터 비밀번호로 로그인하세요.");
@@ -1029,9 +1200,14 @@ document.addEventListener("submit", (e) => {
       delete data.repeat;
     }
   }
+  if (!isDirect && op === "checkEmail" && callbackCode)
+    data.link = callbackCode;
   if (!isDirect && op === "login") {
     data.remember = fd.has("remember");
-    if (screen === "enroll") {
+    if (screen === "resetPassword" && resetTicket) {
+      data.method = "email";
+      data.resetTicket = resetTicket;
+    } else if (screen === "enroll") {
       data.activate = true;
       data.token = data.token.replace(/[\s-]/g, "");
       if (!/^\d{16}$/.test(data.token))
@@ -1107,5 +1283,12 @@ window.addEventListener("winglish:ended", () => {
 });
 if (window !== window.top)
   main.textContent = "가족 사이트를 새 창에서 열어 주세요.";
-else if (token) send("read");
+else if (token) {
+  if (callbackCode) screen = "recoveryConfirm";
+  send("read");
+} else if (
+  !isDirect &&
+  (callbackCode || ["recoveryConfirm", "emailConfirm"].includes(screen))
+)
+  nav("recoveryConfirm");
 else nav("home");

@@ -608,3 +608,40 @@ footer a {
   font-weight: 700;
   color: var(--deep);
 }
+
+.mail-tip,
+.mail-steps,
+.mail-nudge {
+  border-radius: 16px;
+  padding: 15px 18px;
+  background: var(--pale);
+  color: var(--deep);
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.mail-steps {
+  margin: 0;
+  padding-left: 38px;
+  color: var(--muted);
+}
+.mail-steps li::marker,
+.mail-steps strong {
+  color: var(--deep);
+  font-weight: 750;
+}
+.mail-steps li + li {
+  margin-top: 8px;
+}
+.mail-nudge {
+  max-width: 1024px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 22px auto 0;
+}
+.mail-nudge p {
+  font-size: 16px;
+}
