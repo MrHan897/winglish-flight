@@ -124,6 +124,15 @@ const rememberChoice =
 // Only the screen name survives a refresh. Strip provider credentials
 // before the first request and never display provider-supplied messages.
 let resetTicket = "";
+let initialPassword = false,
+  requireInvite = false,
+  dispatch = null;
+const inviteField =
+  '<label>보호자 시작 번호<input name="token" inputmode="numeric" type="password" maxlength="24" placeholder="숫자 16자리" autocomplete="one-time-code" required></label>';
+const serverName =
+  cloudHost === "cxbzutimkcrgstyloqyh.supabase.co"
+    ? "윙글리시 · 서울"
+    : cloudHost || "로컬 테스트";
 function takeEmailReturn() {
   const url = new URL(location.href);
   const query = url.searchParams;
@@ -147,7 +156,11 @@ const addressInput =
 let registrationCheck = null;
 let resumeCheck = false;
 function registrationPanel() {
-  const checkAgain = btn("다시 확인", "inspect", "secondary");
+  const checkAgain = btn(
+    "다시 확인",
+    screen === "firstMail" ? "firstMail" : "inspect",
+    "secondary",
+  );
   const back = btn(parent() ? "보호자 홈" : "처음으로", "home", "quiet");
   const check = registrationCheck;
   if (!check?.checkedAt || check.error)
@@ -162,9 +175,26 @@ function registrationPanel() {
   const stamp =
     '<div class="server-stamp">' +
     icon("lock-keyhole") +
-    "<span>가족 서버 연결됨</span><time>" +
+    "<span>가족 서버 연결됨 · " +
+    esc(serverName) +
+    "</span><time>" +
     esc(kst(check.checkedAt)) +
     " 확인</time></div>";
+  if (check.loginRequired && screen === "firstMail")
+    return solo(
+      "이메일로 처음 설정하기",
+      stamp +
+        "<p>보호자 전용 파일의 시작 번호와 이메일을 입력하세요. 받은 메일의 링크를 누르면 첫 비밀번호를 정할 수 있어요.</p>" +
+        form(
+          "beginEnrollment",
+          inviteField +
+            addressInput +
+            '<p class="login-hint">무료 발송은 Supabase 프로젝트에 등록된 보호자 이메일만 가능해요. 이 주소는 Supabase Auth에 저장돼요.</p>',
+          "첫 설정 메일 받기",
+        ) +
+        btn("이미 등록했다면 비밀번호 찾기", "forgot") +
+        btn("로그인으로", "login", "quiet"),
+    );
   if (check.loginRequired)
     return solo(
       "보호자 등록 확인",
@@ -222,7 +252,7 @@ function registrationPanel() {
     stamp + "<p>" + esc(summary) + "</p>" + action + checkAgain + back,
   );
 }
-async function inspectRegistration() {
+async function inspectRegistration(first = false) {
   if (isDirect || busy) return;
   busy = true;
   registrationCheck = null;
@@ -247,7 +277,7 @@ async function inspectRegistration() {
     }
     resumeCheck = fresh.loginRequired === true;
     registrationCheck = fresh;
-    nav("registration");
+    nav(first && !parent() ? "firstMail" : "registration");
   } finally {
     busy = false;
     main.setAttribute("aria-busy", "false");
@@ -285,9 +315,21 @@ function emailFlow() {
   const back = parent() ? "settings" : "login";
   if (screen === "resetPassword" && resetTicket)
     return solo(
-      "새 비밀번호 설정",
-      '<p class="mail-tip">이메일을 확인했어요. 이 창에서 10분 안에 새 비밀번호를 정하세요. 아이 기기와 학습 기록은 그대로 유지돼요.</p>' +
-        form("login", passwordFields() + rememberChoice, "재설정하고 로그인") +
+      initialPassword ? "첫 비밀번호 설정" : "새 비밀번호 설정",
+      '<p class="mail-tip">이메일을 확인했어요. 이 창에서 10분 안에 비밀번호를 정하세요. ' +
+        (requireInvite
+          ? "다른 브라우저에서 요청한 첫 설정이라 보호자 전용 파일의 시작 번호가 한 번 필요해요."
+          : initialPassword
+            ? "다음부터는 비밀번호로 로그인할 수 있어요."
+            : "아이 기기와 학습 기록은 그대로 유지돼요.") +
+        "</p>" +
+        form(
+          "login",
+          (requireInvite ? inviteField : "") +
+            passwordFields() +
+            rememberChoice,
+          initialPassword ? "저장하고 시작하기" : "재설정하고 로그인",
+        ) +
         btn("취소", back, "quiet"),
     );
   if (screen === "emailExpired" || screen === "resetPassword")
@@ -301,27 +343,49 @@ function emailFlow() {
             : "forgot",
           "primary",
         ) +
+        (!parent() ? btn("이메일로 처음 설정하기", "firstMail") : "") +
         btn("돌아가기", back, "quiet"),
     );
-  if (["emailConfirm", "recoveryConfirm"].includes(screen)) {
+  if (
+    ["emailConfirm", "recoveryConfirm", "firstMailConfirm"].includes(screen)
+  ) {
     const bind = screen === "emailConfirm" && parent();
-    const toSaved = screen === "recoveryConfirm" && parent() && s.resetMailSent;
+    const initial = screen === "firstMailConfirm";
+    const toSaved = screen === "recoveryConfirm" && parent() && dispatch;
+    const receipt = dispatch
+      ? '<div class="mail-tip"><strong>접수번호 ' +
+        esc(dispatch.reference) +
+        "</strong><br>" +
+        esc(serverName) +
+        " · " +
+        esc(kst(dispatch.acceptedAt)) +
+        "<br>Supabase에서 요청을 받았어요. 도착 여부는 메일함에서 확인하세요.</div>"
+      : "";
     return solo(
-      "메일함을 확인해 주세요",
-      (bind
-        ? "<p>보호자 이메일로 인증 메일을 보냈어요.</p>"
-        : toSaved
-          ? "<p>등록된 " +
-            esc(s.recoveryEmail) +
-            " 주소로 재설정 메일을 요청했어요.</p>"
-          : "<p>등록한 주소와 일치하면 인증 메일이 도착해요.</p>") +
-        `<div class="mail-instruction">${icon("mail")}<div><strong>메일의 링크를 눌러 주세요</strong><p>15분 안에 보호자 기기에서 링크를 열면 ${bind ? "이메일 등록이 끝나요." : "바로 새 비밀번호를 정할 수 있어요."}</p></div></div>` +
+      dispatch ? "메일 발송 요청이 접수됐어요" : "비밀번호 찾기 요청",
+      (dispatch
+        ? (toSaved
+            ? "<p>등록된 " +
+              esc(s.recoveryEmail) +
+              " 주소로 재설정 메일을 요청했어요.</p>"
+            : "") + receipt
+        : "<p>이미 등록된 보호자 이메일로만 보내요. 개인정보 보호를 위해 이 화면에서는 발송 여부를 확인할 수 없어요.</p>") +
+        `<div class="mail-instruction">${icon("mail")}<div><strong>메일의 링크를 눌러 주세요</strong><p>15분 안에 보호자 기기에서 링크를 열면 ${bind ? "이메일 등록이 끝나요." : initial ? "첫 비밀번호를 정할 수 있어요. 다른 브라우저에서는 시작 번호가 필요해요." : "바로 새 비밀번호를 정할 수 있어요."}</p></div></div>` +
         '<details class="key-help"><summary>메일이 도착하지 않았나요?</summary><p>Supabase에서 보낸 최신 메일과 스팸함을 확인해 주세요. 무료 발송은 시간당 최대 2통이에요.</p></details>' +
         btn(
           "주소 확인 · 다시 요청",
-          bind ? "emailSettings" : toSaved ? "inspect" : "forgot",
+          bind
+            ? "emailSettings"
+            : initial
+              ? "firstMail"
+              : toSaved
+                ? "inspect"
+                : "forgot",
           "secondary",
         ) +
+        (!dispatch && !parent()
+          ? btn("이메일로 처음 설정하기", "firstMail")
+          : "") +
         btn("돌아가기", back, "quiet"),
     );
   }
@@ -329,6 +393,7 @@ function emailFlow() {
     "이메일로 비밀번호 찾기",
     "<p>등록한 보호자 이메일을 입력하세요. 받은 메일의 링크를 누르면 새 비밀번호 설정 화면이 열려요.</p>" +
       form("requestRecovery", addressInput, "인증 메일 받기") +
+      (!parent() ? btn("이메일로 처음 설정하기", "firstMail") : "") +
       (parent()
         ? btn("돌아가기", "settings", "quiet")
         : `<div class="login-links">${btn("이메일을 사용할 수 없어요", "recover", "quiet")}${btn("로그인으로", "login", "quiet")}</div>`),
@@ -345,7 +410,7 @@ function guardianLogin() {
   const reset = screen === "recover";
   const owner = reset
     ? '<label>보호자 열쇠<input name="token" autocomplete="off" autocapitalize="none" spellcheck="false" type="password" maxlength="128" required></label>'
-    : '<label>보호자 시작 번호<input name="token" inputmode="numeric" type="password" maxlength="24" placeholder="숫자 16자리" autocomplete="one-time-code" required></label>';
+    : inviteField;
   const info = reset
     ? `<p>보호자 열쇠로 본인 확인 후 새 비밀번호를 정하세요. 아이의 학습 기록과 연결은 그대로 유지돼요.</p>
        ${vault ? `<details class="key-help"><summary>보호자 열쇠 찾기</summary><p><a href="${vault}" target="_blank" rel="noopener noreferrer">Supabase 보관함 열기 ↗</a><br><b>winglish_parent</b> 옆 눈 모양을 누르고 값을 복사하세요. 관리자 비밀번호나 다른 키를 넣지 마세요.</p></details>` : ""}`
@@ -892,7 +957,8 @@ function render() {
     : "";
   topbar.innerHTML = `<div><button class="brand" data-go="home"><span class="toy toy-logo"></span>윙글리시</button><span class="edition">${isDirect ? "4-A" : "4-A 클라우드"}</span>${nav}${s ? btn(parent() ? "로그아웃" : "연결 종료", "leave", "quiet") : '<span class="badge">가족 영어</span>'}</div>`;
   const common = { privacy, sources };
-  if (!isDirect && (!s || parent())) common.registration = registrationPanel;
+  if (!isDirect && (!s || parent()))
+    common.firstMail = common.registration = registrationPanel;
   let show = common[screen];
   if (
     !isDirect &&
@@ -901,6 +967,7 @@ function render() {
       "forgot",
       "emailConfirm",
       "recoveryConfirm",
+      "firstMailConfirm",
       "resetPassword",
       "emailExpired",
     ].includes(screen)
@@ -971,9 +1038,14 @@ function render() {
 const qid = () =>
   token.slice(0, 8) + "-" + s.question.id + "-" + s.question.position;
 function nav(to) {
-  if (to !== "registration") registrationCheck = null;
+  if (!["registration", "firstMail"].includes(to)) registrationCheck = null;
   if (to === "home" && !s) resumeCheck = false;
-  if (to !== "resetPassword") resetTicket = "";
+  if (to !== "resetPassword") {
+    resetTicket = "";
+    initialPassword = requireInvite = false;
+  }
+  if (!["emailConfirm", "recoveryConfirm", "firstMailConfirm"].includes(to))
+    dispatch = null;
   warn();
   screen = to;
   render();
@@ -1101,6 +1173,13 @@ async function send(op, data = {}, silent = false) {
         s.version = result.version;
       if (result.error === "emailLink" && op === "login")
         return nav("emailExpired");
+      if (
+        result.error === "auth" &&
+        (op === "beginEnrollment" || initialPassword)
+      )
+        return warn(
+          "시작 번호를 사용할 수 없어요. 이미 등록했다면 비밀번호 찾기를 이용하세요.",
+        );
       if (isDirect && result.error === "offline" && s && !parent()) {
         if (op === "signout") {
           clear();
@@ -1143,10 +1222,18 @@ async function send(op, data = {}, silent = false) {
       );
       return;
     }
+    if (["bindEmail", "beginEnrollment", "sendReset"].includes(op)) {
+      if (!result.dispatch?.reference || !result.dispatch.acceptedAt)
+        return warn(
+          "메일 접수 여부를 확인하지 못했어요. 잠시 뒤 다시 확인해 주세요.",
+        );
+      dispatch = result.dispatch;
+    }
     if (result.mailRequested) {
-      if (s) s.resetMailSent = op === "sendReset";
       if (op === "sendReset" && s) s.version = result.version;
-      return nav("recoveryConfirm");
+      return nav(
+        op === "beginEnrollment" ? "firstMailConfirm" : "recoveryConfirm",
+      );
     }
     if (result.exit) {
       clear();
@@ -1303,6 +1390,7 @@ document.addEventListener("click", (e) => {
     return nav("home");
   }
   if (go === "inspect") return inspectRegistration();
+  if (go === "firstMail") return inspectRegistration(true);
   if (go === "refresh") return send("read");
   if (go === "newPair") return send("invite");
   if (go === "start") {
@@ -1359,6 +1447,15 @@ document.addEventListener("submit", (e) => {
       delete data.repeat;
     }
   }
+  if (
+    !isDirect &&
+    (op === "beginEnrollment" ||
+      (op === "login" && (screen === "enroll" || requireInvite)))
+  ) {
+    data.token = data.token.replace(/[\s-]/g, "");
+    if (!/^\d{16}$/.test(data.token))
+      return warn("보호자 시작 번호 16자리를 입력해 주세요.");
+  }
   if (!isDirect && op === "login") {
     data.remember = fd.has("remember");
     if (screen === "resetPassword" && resetTicket) {
@@ -1366,9 +1463,6 @@ document.addEventListener("submit", (e) => {
       data.resetTicket = resetTicket;
     } else if (screen === "enroll") {
       data.activate = true;
-      data.token = data.token.replace(/[\s-]/g, "");
-      if (!/^\d{16}$/.test(data.token))
-        return warn("보호자 시작 번호 16자리를 입력해 주세요.");
     } else if (screen === "recover") data.token = data.token.trim();
     else data.method = "password";
   }
@@ -1478,6 +1572,8 @@ async function openEmailReturn(authCode) {
     const result = await api({ op: "checkEmail", authCode, token: "" });
     if (result.resetTicket) {
       resetTicket = result.resetTicket;
+      initialPassword = result.enrollment === true;
+      requireInvite = initialPassword && result.requireInvite === true;
       return nav("resetPassword");
     }
     if (
@@ -1526,17 +1622,23 @@ function startApp() {
   if (!isDirect) {
     const authCode = takeEmailReturn();
     if (authCode !== null) return openEmailReturn(authCode);
+    const mode = new URL(location.href).searchParams.get("guardian");
+    const first =
+      mode === "mail" ||
+      (!mode && ["firstMail", "firstMailConfirm"].includes(screen));
     if (
-      new URL(location.href).searchParams.get("guardian") === "check" ||
-      screen === "registration"
+      first ||
+      mode === "check" ||
+      screen === "registration" ||
+      (token && ["recoveryConfirm", "emailConfirm"].includes(screen))
     ) {
       history.replaceState(null, "", location.pathname);
-      return inspectRegistration();
+      return inspectRegistration(first);
     }
   }
   if (token) return send("read");
   if (!isDirect && ["recoveryConfirm", "emailConfirm"].includes(screen))
-    return nav("recoveryConfirm");
+    return nav("forgot");
   nav("home");
 }
 startApp();
