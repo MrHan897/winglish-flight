@@ -610,7 +610,7 @@ footer a {
 }
 
 .mail-tip,
-.mail-steps,
+.mail-instruction,
 .mail-nudge {
   border-radius: 16px;
   padding: 15px 18px;
@@ -620,18 +620,19 @@ footer a {
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
-.mail-steps {
-  margin: 0;
-  padding-left: 38px;
-  color: var(--muted);
+.mail-instruction {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
 }
-.mail-steps li::marker,
-.mail-steps strong {
-  color: var(--deep);
-  font-weight: 750;
+.mail-instruction .ic {
+  flex: none;
+  width: 26px;
+  height: 26px;
 }
-.mail-steps li + li {
-  margin-top: 8px;
+.mail-instruction p {
+  margin-top: 4px;
+  font-size: 16px;
 }
 .mail-nudge {
   max-width: 1024px;

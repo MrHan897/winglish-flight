@@ -121,16 +121,24 @@ const passwordFields = () =>
   passwordField("새 비밀번호 확인", "repeat", true);
 const rememberChoice =
   '<label class="choice"><input name="remember" type="checkbox" checked>이 기기에서 자동 로그인</label><p class="login-hint">보호자만 쓰는 기기에서 켜 주세요.</p>';
-// Only the screen name survives a refresh. Addresses, mail links and
-// short-lived reset grants never go to browser storage.
-let resetTicket = "",
-  callbackCode = "";
-if (!isDirect && window === window.top) {
+// Only the screen name survives a refresh. Strip provider credentials
+// before the first request and never display provider-supplied messages.
+let resetTicket = "";
+function takeEmailReturn() {
   const url = new URL(location.href);
-  if (url.searchParams.has("code") || url.searchParams.has("error")) {
-    callbackCode = url.searchParams.get("code") || "";
-    history.replaceState(null, "", url.pathname);
-  }
+  const query = url.searchParams;
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const failed = ["error", "error_code", "access_token"].some(
+    (name) => query.has(name) || fragment.has(name),
+  );
+  if (!failed && !query.has("code")) return null;
+  history.replaceState(null, "", url.pathname);
+  const values = query.getAll("code");
+  return !failed &&
+    values.length === 1 &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(values[0])
+    ? values[0]
+    : "";
 }
 const addressInput =
   '<label>보호자 이메일<input type="email" name="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com" required></label>';
@@ -171,27 +179,28 @@ function emailFlow() {
         form("login", passwordFields() + rememberChoice, "재설정하고 로그인") +
         btn("취소", back, "quiet"),
     );
+  if (screen === "emailExpired" || screen === "resetPassword")
+    return solo(
+      "링크를 다시 요청해 주세요",
+      "<p>인증 시간이 지났거나 이미 사용한 링크예요. 새 메일의 링크를 열어 주세요.</p>" +
+        btn(
+          "새 메일 요청하기",
+          parent() && (!s.recoveryEmail || s.emailBinding === "expired")
+            ? "emailSettings"
+            : "forgot",
+          "primary",
+        ) +
+        btn("돌아가기", back, "quiet"),
+    );
   if (["emailConfirm", "recoveryConfirm"].includes(screen)) {
     const bind = screen === "emailConfirm" && parent();
-    if (callbackCode)
-      return solo(
-        "이메일 인증",
-        "<p>직접 요청한 메일이라면 아래 버튼을 눌러 인증을 마치세요.</p>" +
-          form("checkEmail", "", "이메일 인증하기") +
-          btn("취소", back, "quiet"),
-      );
     return solo(
       "메일함을 확인해 주세요",
       (bind
         ? "<p>보호자 이메일로 인증 메일을 보냈어요.</p>"
         : "<p>등록한 주소와 일치하면 인증 메일이 도착해요.</p>") +
-        `<ol class="mail-steps"><li>Supabase에서 온 최신 메일을 열어요.</li><li>메일 속 인증 버튼을 열기 전에 길게 눌러 <strong>링크 복사</strong>를 선택해요. PC에서는 마우스 오른쪽 버튼을 누르세요.</li><li>15분 안에 아래 칸에 붙여넣어 주세요.</li></ol>` +
-        form(
-          "checkEmail",
-          '<label>메일 인증 링크<input type="text" name="link" autocomplete="off" inputmode="url" maxlength="2048" autocapitalize="none" spellcheck="false" placeholder="여기에 링크 붙여넣기" required></label>',
-          "이메일 인증하기",
-        ) +
-        '<details class="key-help"><summary>메일이 안 오거나 링크를 이미 눌렀나요?</summary><p>인증 버튼을 눌러 빈 화면이 열렸다면 주소창의 전체 주소를 복사해 위 칸에 붙여넣으세요. 주소는 다른 사람에게 공유하지 마세요.</p><p>스팸함과 이메일 주소를 확인하세요. 무료 메일은 시간당 최대 2통이에요. 한도에 도달하면 한 시간 뒤에 다시 시도해 주세요.</p></details>' +
+        `<div class="mail-instruction">${icon("mail")}<div><strong>메일의 링크를 눌러 주세요</strong><p>15분 안에 보호자 기기에서 링크를 열면 ${bind ? "이메일 등록이 끝나요." : "바로 새 비밀번호를 정할 수 있어요."}</p></div></div>` +
+        '<details class="key-help"><summary>메일이 도착하지 않았나요?</summary><p>Supabase에서 보낸 최신 메일과 스팸함을 확인해 주세요. 무료 발송은 시간당 최대 2통이에요.</p></details>' +
         btn(
           "주소 확인 · 다시 요청",
           bind ? "emailSettings" : "forgot",
@@ -202,9 +211,8 @@ function emailFlow() {
   }
   return solo(
     "이메일로 비밀번호 찾기",
-    "<p>학습 설정에서 인증한 보호자 이메일을 입력하세요. 메일로 본인을 확인한 뒤 새 비밀번호를 정할 수 있어요.</p>" +
+    "<p>등록한 보호자 이메일을 입력하세요. 받은 메일의 링크를 누르면 새 비밀번호 설정 화면이 열려요.</p>" +
       form("requestRecovery", addressInput, "인증 메일 받기") +
-      btn("이미 메일을 받았어요", "recoveryConfirm", "secondary") +
       (parent()
         ? btn("돌아가기", "settings", "quiet")
         : `<div class="login-links">${btn("이메일을 사용할 수 없어요", "recover", "quiet")}${btn("로그인으로", "login", "quiet")}</div>`),
@@ -771,9 +779,13 @@ function render() {
   if (
     !isDirect &&
     (!s || parent()) &&
-    ["forgot", "emailConfirm", "recoveryConfirm", "resetPassword"].includes(
-      screen,
-    )
+    [
+      "forgot",
+      "emailConfirm",
+      "recoveryConfirm",
+      "resetPassword",
+      "emailExpired",
+    ].includes(screen)
   )
     show = emailFlow;
   if (screen === "leave" && s)
@@ -842,7 +854,6 @@ const qid = () =>
   token.slice(0, 8) + "-" + s.question.id + "-" + s.question.position;
 function nav(to) {
   if (to !== "resetPassword") resetTicket = "";
-  if (!["recoveryConfirm", "emailConfirm"].includes(to)) callbackCode = "";
   warn();
   screen = to;
   render();
@@ -862,8 +873,9 @@ function clear() {
 }
 const errors = {
   email: "보호자 이메일 주소를 확인해 주세요.",
-  emailLink:
-    "인증 링크가 올바르지 않거나 만료됐어요. 최신 메일의 링크를 복사해 주세요.",
+  emailLink: "인증 시간이 지났어요. 새 메일의 링크를 열어 주세요.",
+  emailDevice:
+    "아이 기기에서는 보호자 비밀번호를 바꿀 수 없어요. 보호자 기기에서 다시 요청해 주세요.",
   mailLimit:
     "메일 발송 횟수를 초과했어요. 1분 뒤 다시 시도하고, 2통을 받았다면 한 시간 뒤에 요청하세요.",
   mailAddress:
@@ -958,10 +970,8 @@ async function send(op, data = {}, silent = false) {
         s
       )
         s.version = result.version;
-      if (result.error === "emailLink" && (callbackCode || op === "login")) {
-        callbackCode = "";
-        nav(op === "login" ? "forgot" : "recoveryConfirm");
-      }
+      if (result.error === "emailLink" && op === "login")
+        return nav("emailExpired");
       if (isDirect && result.error === "offline" && s && !parent()) {
         if (op === "signout") {
           clear();
@@ -1005,23 +1015,6 @@ async function send(op, data = {}, silent = false) {
       return;
     }
     if (result.mailRequested) return nav("recoveryConfirm");
-    if (result.resetTicket) {
-      resetTicket = result.resetTicket;
-      return nav("resetPassword");
-    }
-    if (result.emailVerified) {
-      if (parent()) {
-        const fresh = await api({ token, op: "read" });
-        if (fresh.role) s = fresh;
-      }
-      nav(parent() ? "settings" : "login");
-      warn(
-        result.mailCleanupFailed
-          ? errors.mailCleanup
-          : "복구 이메일을 인증했어요. 비밀번호를 잊으면 이메일로 다시 정할 수 있어요.",
-      );
-      return;
-    }
     if (result.exit) {
       clear();
       nav("home");
@@ -1043,6 +1036,24 @@ async function send(op, data = {}, silent = false) {
     if (result.code) code = result.code;
     if (!result.until || result.pictures) code = "";
     s = result;
+    if (
+      screen === "emailConfirm" &&
+      op === "read" &&
+      parent() &&
+      s.emailBinding === "expired"
+    )
+      return nav("emailExpired");
+    if (
+      screen === "emailConfirm" &&
+      op === "read" &&
+      parent() &&
+      s.recoveryEmail &&
+      !s.emailBinding
+    ) {
+      nav("settings");
+      warn("복구 이메일 등록을 마쳤어요.");
+      return;
+    }
     if (silent) {
       if ([errors.offline, errors.server].includes(notice.textContent)) warn();
       if (
@@ -1200,8 +1211,6 @@ document.addEventListener("submit", (e) => {
       delete data.repeat;
     }
   }
-  if (!isDirect && op === "checkEmail" && callbackCode)
-    data.link = callbackCode;
   if (!isDirect && op === "login") {
     data.remember = fd.has("remember");
     if (screen === "resetPassword" && resetTicket) {
@@ -1251,7 +1260,10 @@ for (const action of ["pointerdown", "keydown", "visibilitychange"])
   });
 setInterval(() => {
   const waiting = s?.role === "waiting" || (screen === "pair" && s?.until);
-  if (!waiting && !["team", "mail", "home", "growth", "pair"].includes(screen))
+  if (
+    !waiting &&
+    !["team", "mail", "home", "growth", "pair", "emailConfirm"].includes(screen)
+  )
     return;
   if (!isDirect) {
     if (document.hidden || !token || !s) return;
@@ -1281,14 +1293,80 @@ window.addEventListener("winglish:ended", () => {
   nav("home");
   warn("보호자와의 연결이 종료됐어요.");
 });
-if (window !== window.top)
-  main.textContent = "가족 사이트를 새 창에서 열어 주세요.";
-else if (token) {
-  if (callbackCode) screen = "recoveryConfirm";
-  send("read");
-} else if (
-  !isDirect &&
-  (callbackCode || ["recoveryConfirm", "emailConfirm"].includes(screen))
-)
-  nav("recoveryConfirm");
-else nav("home");
+// The parent may read mail on another phone or in an in-app browser.
+// A stale remembered login must not prevent a valid email from opening.
+async function openEmailReturn(authCode) {
+  function retry(reason) {
+    main.innerHTML = solo(
+      "이메일을 확인하지 못했어요",
+      "<p>" +
+        esc(errors[reason] || errors.server) +
+        "</p>" +
+        '<button type="button" class="primary">다시 시도</button>' +
+        btn("처음으로", "home", "quiet"),
+    );
+    main
+      .querySelector("button")
+      .addEventListener("click", () => openEmailReturn(authCode), {
+        once: true,
+      });
+  }
+  busy = true;
+  main.setAttribute("aria-busy", "true");
+  main.textContent = "보호자 이메일을 확인하고 있어요.";
+  try {
+    if (token) {
+      const current = await api({ token, op: "read" });
+      if (current.role) s = current;
+      else if (current.error === "auth") clear();
+      else return retry(current.error);
+      if (s && !parent()) {
+        nav("home");
+        warn(errors.emailDevice);
+        return;
+      }
+    }
+    if (!authCode) return nav("emailExpired");
+    const result = await api({ op: "checkEmail", authCode, token: "" });
+    if (result.resetTicket) {
+      resetTicket = result.resetTicket;
+      return nav("resetPassword");
+    }
+    if (result.emailVerified) {
+      if (parent()) {
+        const fresh = await api({ token, op: "read" });
+        if (fresh.role) s = fresh;
+      }
+      nav(parent() ? "settings" : "login");
+      warn(
+        result.mailCleanupFailed
+          ? errors.mailCleanup
+          : "복구 이메일 등록을 마쳤어요.",
+      );
+      return;
+    }
+    if (["server", "clock", "device", "stale"].includes(result.error))
+      return retry(result.error);
+    nav("emailExpired");
+    if (result.error !== "emailLink")
+      warn(errors[result.error] || errors.server);
+  } finally {
+    busy = false;
+    main.setAttribute("aria-busy", "false");
+  }
+}
+function startApp() {
+  if (window !== window.top) {
+    main.textContent = "가족 사이트를 새 창에서 열어 주세요.";
+    return;
+  }
+  if (!isDirect) {
+    const authCode = takeEmailReturn();
+    if (authCode !== null) return openEmailReturn(authCode);
+  }
+  if (token) return send("read");
+  if (!isDirect && ["recoveryConfirm", "emailConfirm"].includes(screen))
+    return nav("recoveryConfirm");
+  nav("home");
+}
+startApp();
