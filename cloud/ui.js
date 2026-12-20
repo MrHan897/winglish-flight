@@ -3,9 +3,12 @@ import { levels, bands, icons, messages, moods, topics } from "./shared.js";
 const isDirect = endpoint === "peer";
 let directMode;
 const phone = isDirect ? null : window.winglishPhone;
-const phoneEntry = isDirect
-  ? ""
-  : '<a class="phone-entry" href="./phone.html">휴대폰 접속 번호 확인</a>';
+const details = (title, html) =>
+  '<details class="key-help guardian-help"><summary>' +
+  title +
+  "</summary>" +
+  html +
+  "</details>";
 const directCheck = isDirect
   ? ""
   : '<a class="phone-entry" href="./check.html">서울 서버 연결 확인</a><a class="phone-entry" href="' +
@@ -112,7 +115,9 @@ let selected = null,
 const stop = window.attachModelAudio?.(document.body) || (() => {});
 const parent = () => s?.role === "parent";
 function warn(text = "") {
-  const inline = main.querySelector("[data-phone-warning]");
+  const inline = main.querySelector(
+    "[data-phone-warning]:not(details:not([open]) *)",
+  );
   if (inline) {
     inline.textContent = text;
     inline.hidden = !text;
@@ -240,7 +245,13 @@ function resumeGuardian() {
   if (
     isDirect ||
     document.hidden ||
-    !["connect", "connectSent", "registration", "firstMail"].includes(screen)
+    ![
+      "connect",
+      "connectSent",
+      "registration",
+      "firstMail",
+      "guardian",
+    ].includes(screen)
   )
     return poll();
   if (busy || window !== window.top) return;
@@ -253,6 +264,7 @@ function resumeGuardian() {
       return inspectRegistration(
         screen === "firstMail",
         ["connect", "connectSent"].includes(screen),
+        screen === "guardian",
       );
     }
     return poll();
@@ -288,6 +300,7 @@ async function recheckPhone(button) {
     return inspectRegistration(
       screen === "firstMail",
       ["connect", "connectSent"].includes(screen),
+      screen === "guardian",
     );
   const stamp = button.closest(".phone-stamp");
   busy = true;
@@ -359,7 +372,7 @@ function connectPanel(check, stamp) {
         (s.emailBinding === "pending"
           ? '<div class="mail-instruction">' +
             icon("mail") +
-            "<div><strong>메일에서 이메일 인증하기</strong><p>15분 안에 Supabase의 최신 메일에서 Confirm email address 또는 Log In을 누르세요. 복구 이메일이 연결되고 새 비밀번호 설정 화면이 열려요. 방금 저장한 비밀번호를 유지하려면 변경하지 않아도 돼요.</p></div></div>" +
+            "<div><strong>메일에서 이메일 인증하기</strong><p>메일이 오면 바로 열어 주세요. 첫 인증은 요청 후 5분 안에 Confirm email address를 누르세요. 인증된 주소라면 Sign in을 누르세요. 복구 이메일이 연결되고 새 비밀번호 설정 화면이 열려요. 방금 저장한 비밀번호를 유지하려면 변경하지 않아도 돼요.</p></div></div>" +
             btn("인증 상태 다시 확인", "connect", "primary") +
             '<details class="key-help"><summary>메일이 오지 않았나요?</summary><p>스팸함을 확인하세요. 새로 요청하면 이전 링크는 만료돼요.</p>' +
             retryBindingForm() +
@@ -382,7 +395,13 @@ function registrationPanel() {
   const connecting = ["connect", "connectSent"].includes(screen);
   const checkAgain = btn(
     "다시 확인",
-    connecting ? "connect" : screen === "firstMail" ? "firstMail" : "inspect",
+    screen === "guardian"
+      ? "guardian"
+      : connecting
+        ? "connect"
+        : screen === "firstMail"
+          ? "firstMail"
+          : "inspect",
     "secondary",
   );
   const back = btn(parent() ? "보호자 홈" : "처음으로", "home", "quiet");
@@ -409,24 +428,27 @@ function registrationPanel() {
       "</span><time>" +
       esc(kst(check.checkedAt)) +
       " 확인</time></div>";
+  if (screen === "guardian" && check.loginRequired) return guardianLogin(stamp);
   if (connecting) {
     const connect = connectPanel(check, stamp);
     if (connect) return connect;
   }
   if (check.loginRequired && screen === "firstMail")
     return solo(
-      "이메일로 처음 설정하기",
-      stamp +
-        "<p>보호자 전용 파일의 시작 번호와 이메일을 입력하세요. 받은 메일의 링크를 누르면 첫 비밀번호를 정할 수 있어요.</p>" +
+      "처음 시작하기",
+      "<p>시작 번호는 처음 한 번만 필요해요. 이메일에서 링크를 누르면 비밀번호 설정으로 이어져요.</p>" +
         form(
           "beginEnrollment",
-          inviteField +
-            addressInput +
-            '<p class="login-hint">무료 발송은 Supabase 프로젝트에 등록된 보호자 이메일만 가능해요. 이 주소는 Supabase Auth에 저장돼요.</p>',
+          inviteField + addressInput,
           "첫 설정 메일 받기",
         ) +
-        btn("이미 등록했다면 비밀번호 찾기", "forgot") +
-        btn("로그인으로", "login", "quiet"),
+        btn("이미 등록했다면 비밀번호 찾기", "forgot", "quiet") +
+        details(
+          "다른 방법",
+          btn("첫 설정 이어하기", "connect") +
+            btn("로그인으로", "login", "quiet"),
+        ) +
+        details("연결 정보", stamp),
     );
   if (check.loginRequired)
     return solo(
@@ -486,7 +508,11 @@ function registrationPanel() {
     stamp + "<p>" + esc(summary) + "</p>" + action + checkAgain + back,
   );
 }
-async function inspectRegistration(first = false, connecting = false) {
+async function inspectRegistration(
+  first = false,
+  connecting = false,
+  guided = false,
+) {
   if (isDirect || busy) return;
   const before = recoveryCount;
   busy = true;
@@ -498,12 +524,12 @@ async function inspectRegistration(first = false, connecting = false) {
   try {
     if (connecting || !first || phone) {
       serverProbe = await freshReceipt(true);
-      if (connecting && !serverProbe.connection) {
+      if ((connecting || guided) && !serverProbe.connection) {
         registrationCheck = {
           error: "server",
           detail: errors.server + " " + serverProbe.message,
         };
-        return nav("connect");
+        return nav(guided ? "guardian" : "connect");
       }
     }
     const check = () => api({ op: "read", token, checkRegistration: true });
@@ -519,18 +545,24 @@ async function inspectRegistration(first = false, connecting = false) {
     }
     if (fresh.role === "parent" && fresh.setupRecoveryPending)
       connecting = true;
+    if (fresh.role === "parent" && !connecting && (guided || first)) {
+      resumeCheck = false;
+      return nav("home");
+    }
     if (fresh.role === "parent" && !fresh.configured && !connecting) {
       resumeCheck = true;
       return nav("home");
     }
-    resumeCheck = fresh.loginRequired === true;
+    resumeCheck = !guided && !first && fresh.loginRequired === true;
     registrationCheck = fresh;
     nav(
       connecting
         ? "connect"
-        : first && !parent()
-          ? "firstMail"
-          : "registration",
+        : guided
+          ? "guardian"
+          : first && !parent()
+            ? "firstMail"
+            : "registration",
     );
   } finally {
     busy = false;
@@ -572,17 +604,17 @@ function emailFlow() {
   if (screen === "resetPassword" && resetTicket)
     return solo(
       initialPassword ? "첫 비밀번호 설정" : "새 비밀번호 설정",
-      '<p class="mail-tip">이메일을 확인했어요. 이 창에서 10분 안에 비밀번호를 정하세요. ' +
+      '<p class="guardian-verified">' +
+        icon("mail") +
+        "이메일 인증 완료</p>" +
         (requireInvite
-          ? "다른 브라우저에서 요청한 첫 설정이라 보호자 전용 파일의 시작 번호가 한 번 필요해요."
-          : initialPassword
-            ? "다음부터는 비밀번호로 로그인할 수 있어요."
-            : "아이 기기와 학습 기록은 그대로 유지돼요.") +
-        "</p>" +
+          ? "<p>처음 한 번만 보호자 파일의 시작 번호를 입력하세요.</p>"
+          : "") +
         form(
           "login",
           (requireInvite ? inviteField : "") +
             passwordFields() +
+            (initialPassword ? familyDetails() : "") +
             rememberChoice,
           initialPassword ? "저장하고 시작하기" : "재설정하고 로그인",
         ) +
@@ -608,6 +640,13 @@ function emailFlow() {
     const bind = screen === "emailConfirm" && parent();
     const initial = screen === "firstMailConfirm";
     const toSaved = screen === "recoveryConfirm" && parent() && dispatch;
+    const retry = bind
+      ? "emailSettings"
+      : initial
+        ? "firstMail"
+        : toSaved
+          ? "inspect"
+          : "forgot";
     const receipt = dispatch
       ? '<div class="mail-tip"><strong>접수번호 ' +
         esc(dispatch.reference) +
@@ -618,26 +657,27 @@ function emailFlow() {
         "<br>Supabase에서 요청을 받았어요. 도착 여부는 메일함에서 확인하세요.</div>"
       : "";
     return solo(
-      dispatch ? "메일 발송 요청이 접수됐어요" : "비밀번호 찾기 요청",
+      initial && dispatch
+        ? "첫 설정 메일을 요청했어요"
+        : dispatch
+          ? "메일 발송 요청이 접수됐어요"
+          : "비밀번호 찾기 요청",
       (dispatch
-        ? (toSaved
-            ? "<p>등록된 " +
-              esc(s.recoveryEmail) +
-              " 주소로 재설정 메일을 요청했어요.</p>"
-            : "") + receipt
+        ? toSaved
+          ? "<p>등록된 " +
+            esc(s.recoveryEmail) +
+            " 주소로 재설정 메일을 요청했어요.</p>"
+          : ""
         : "<p>이미 등록된 보호자 이메일로만 보내요. 개인정보 보호를 위해 이 화면에서는 발송 여부를 확인할 수 없어요.</p>") +
-        `<div class="mail-instruction">${icon("mail")}<div><strong>메일의 링크를 눌러 주세요</strong><p>15분 안에 보호자 기기에서 링크를 열면 ${bind ? "이메일 등록이 끝나요." : initial ? "첫 비밀번호를 정할 수 있어요. 다른 브라우저에서는 시작 번호가 필요해요." : "바로 새 비밀번호를 정할 수 있어요."}</p></div></div>` +
-        '<details class="key-help"><summary>메일이 도착하지 않았나요?</summary><p>Supabase에서 보낸 최신 메일과 스팸함을 확인해 주세요. 무료 발송은 시간당 최대 2통이에요.</p></details>' +
-        btn(
-          "주소 확인 · 다시 요청",
-          bind
-            ? "emailSettings"
-            : initial
-              ? "firstMail"
-              : toSaved
-                ? "inspect"
-                : "forgot",
-          "secondary",
+        `<div class="mail-instruction">${icon("mail")}<div><strong>${initial || bind ? "5분 안에 " : ""}메일의 링크를 눌러 주세요</strong><p>가장 최근에 온 Supabase 메일에서 <b>Sign in</b> 또는 <b>Confirm email address</b>를 누르면 ${bind ? "등록이 끝나요." : initial ? "첫 설정으로 이어져요." : "새 비밀번호를 정할 수 있어요."}</p></div></div>` +
+        (dispatch?.gmail
+          ? '<a class="primary mail-open" href="https://mail.google.com/mail/" target="_blank" rel="noopener noreferrer">Gmail 열기 ↗</a>'
+          : "") +
+        details(
+          "메일이 도착하지 않았나요?",
+          "<p>스팸함을 확인해 주세요. 무료 발송은 시간당 최대 2통이에요.</p>" +
+            receipt +
+            btn("주소 확인 · 다시 요청", retry, "secondary"),
         ) +
         (!dispatch && !parent()
           ? btn("이메일로 처음 설정하기", "firstMail")
@@ -647,21 +687,38 @@ function emailFlow() {
   }
   return solo(
     "이메일로 비밀번호 찾기",
-    "<p>등록한 보호자 이메일을 입력하세요. 받은 메일의 링크를 누르면 새 비밀번호 설정 화면이 열려요.</p>" +
+    "<p>등록한 이메일로 새 비밀번호를 정할 수 있는 링크를 보내요.</p>" +
       form("requestRecovery", addressInput, "인증 메일 받기") +
-      (!parent() ? btn("이메일로 처음 설정하기", "firstMail") : "") +
       (parent()
         ? btn("돌아가기", "settings", "quiet")
-        : `<div class="login-links">${btn("이메일을 사용할 수 없어요", "recover", "quiet")}${btn("로그인으로", "login", "quiet")}</div>`),
+        : btn("이메일로 처음 설정하기", "firstMail", "quiet") +
+          details(
+            "다른 방법",
+            btn("로그인으로", "login", "quiet") +
+              btn("이메일을 사용할 수 없어요", "recover", "quiet"),
+          )),
   );
 }
-function guardianLogin() {
-  if (screen === "login")
+function guardianLogin(stamp = "") {
+  if (screen === "login" || screen === "guardian")
     return solo(
       "보호자 로그인",
-      `${form("login", passwordField("비밀번호", "password") + rememberChoice, "로그인")}
-       ${phoneEntry}<div class="first-login"><p>처음 오셨나요?</p>${btn("비밀번호 만들기", "enroll")}</div>
-       <div class="login-links">${btn("비밀번호를 잊었어요", "forgot", "quiet")}${btn("처음으로", "home", "quiet")}</div>`,
+      form(
+        "login",
+        passwordField("비밀번호", "password") + rememberChoice,
+        "로그인",
+      ) +
+        '<div class="guardian-actions">' +
+        btn("처음 시작하기", "firstMail", "quiet") +
+        btn("비밀번호를 잊었어요", "forgot", "quiet") +
+        "</div>" +
+        details(
+          "다른 방법",
+          btn("비밀번호 만들기", "enroll") +
+            btn("이전 설정 이어하기", "connect", "quiet") +
+            btn("처음으로", "home", "quiet"),
+        ) +
+        (stamp ? details("연결 정보", stamp) : ""),
     );
   const reset = screen === "recover";
   const owner = reset
@@ -715,7 +772,7 @@ function guest() {
     );
   return `<section class="family-welcome">${lead("비행기 여행 · 7개 미션", "우리 가족의<br>영어 여행", "평일엔 듣고 말하고,<br>주말엔 배운 단어를 떠올려요.")}
  <nav>${jump(isDirect && !directMode.existing() ? "보호자 시작" : "보호자 로그인", "login", "3", isDirect ? "아이와 연결하고 응원을 보내요." : "아이와 연결하고 학습 기록을 봐요.")}${jump("아이 기기 연결", "join", "7", "보호자가 만든 번호를 입력해요.")}</nav>
- <p class="welcome-notice">${icon("lock-keyhole")}${isDirect ? "두 기기에서 같은 주소를 여세요. 연결 중에는 보호자 화면을 켜 두세요." : "연결 후엔 보호자 화면을 꺼도 아이가 혼자 공부할 수 있어요."}</p>${phoneEntry}</section>`;
+ <p class="welcome-notice">${icon("lock-keyhole")}${isDirect ? "두 기기에서 같은 주소를 여세요. 연결 중에는 보호자 화면을 켜 두세요." : "연결 후엔 보호자 화면을 꺼도 아이가 혼자 공부할 수 있어요."}</p></section>`;
 }
 const pics = () =>
   `<div data-pics>${s.pictures.map((x) => `<div>${pic(x)}${icons[x]}</div>`).join("")}</div>`;
@@ -740,7 +797,34 @@ function pair() {
     `${s.linked ? '<strong class="ok">아이 기기와 연결됨</strong>' : ""}${link}${act(code || s.until ? "새 번호 만들기" : "연결 번호 만들기", "invite", s.pictures || code ? "secondary" : "primary")}${s.linked || s.until ? btn("연결 끊기", "revoke", "quiet") : ""}${btn("보호자 홈", "home", "quiet")}`,
   );
 }
+function familyDetails() {
+  return (
+    '<fieldset class="grade-pick"><legend>아이 학년대</legend><div>' +
+    Object.entries(bands)
+      .map(
+        ([key, label]) =>
+          `<label><input type="radio" name="grade" aria-label="${label}" value="${key}" ${key === "3-4" ? "checked" : ""}><span>${label.replace("초등 ", "")}</span></label>`,
+      )
+      .join("") +
+    '</div></fieldset><label class="choice family-consent"><input type="checkbox" name="consent" required>별명 ‘하늘’의 학습 기록과 가족 활동을 서울 서버에 저장하는 데 동의합니다.</label>'
+  );
+}
 function setup() {
+  if (!isDirect)
+    return solo(
+      "우리 가족 첫 설정",
+      (s.passwordSet
+        ? '<p class="guardian-verified">' +
+          icon("lock-keyhole") +
+          (s.recoveryEmail
+            ? "비밀번호와 복구 이메일 저장 완료"
+            : "비밀번호 저장 완료") +
+          "</p>"
+        : "") +
+        form("setup", familyDetails(), "시작하기") +
+        btn("저장 정보 확인", "privacy", "quiet"),
+    );
+
   return solo(
     "우리 가족 첫 설정",
     `<p>비행기 여행을 시작할 아이의 학년대를 선택하세요. 별명은 ‘하늘’로 표시해요.</p>${form("setup", select("grade", "학년대", bands, "3-4") + `<label class="choice"><input type="checkbox" name="consent" required>보호자로서 이 별명 프로필의 학습 기록과 가족 활동을 ${isDirect ? "이 기기에 보관하고 PeerJS를 이용해 아이 기기를 연결하는" : "서울 리전의 Supabase 서버에 보관하는"} 데 동의합니다.</label>${btn("저장 정보 확인", "privacy", "quiet")}`, "시작하기")}`,
@@ -1214,7 +1298,8 @@ function render() {
   topbar.innerHTML = `<div><button class="brand" data-go="home"><span class="toy toy-logo"></span>윙글리시</button><span class="edition">${isDirect ? "4-A" : "4-A 클라우드"}</span>${nav}${s ? btn(parent() ? "로그아웃" : "연결 종료", "leave", "quiet") : '<span class="badge">가족 영어</span>'}</div>`;
   const common = { privacy, sources };
   if (!isDirect && (!s || parent()))
-    common.connectSent =
+    common.guardian =
+      common.connectSent =
       common.connect =
       common.firstMail =
       common.registration =
@@ -1299,7 +1384,15 @@ function render() {
 const qid = () =>
   token.slice(0, 8) + "-" + s.question.id + "-" + s.question.position;
 function nav(to) {
-  if (!["registration", "firstMail", "connect", "connectSent"].includes(to)) {
+  if (
+    ![
+      "registration",
+      "firstMail",
+      "connect",
+      "connectSent",
+      "guardian",
+    ].includes(to)
+  ) {
     registrationCheck = null;
     serverProbe = null;
   }
@@ -1431,7 +1524,7 @@ async function api(input) {
     clearTimeout(timer);
   }
 }
-async function send(op, data = {}, silent = false) {
+async function send(op, data = {}, silent = false, firstGrade = null) {
   if (busy || (silent && polling)) return;
   if (silent) polling = true;
   else {
@@ -1497,6 +1590,17 @@ async function send(op, data = {}, silent = false) {
             btn("이 기기에서 나가기", "exit"),
         );
       }
+      if (
+        op === "setup" &&
+        parent() &&
+        !s.configured &&
+        screen === "resetPassword"
+      ) {
+        nav("home");
+        const choice = main.querySelector('form[data-op="setup"]')?.elements
+          .grade;
+        if (choice) choice.value = data.grade;
+      }
       warn(
         isDirect && result.error === "auth"
           ? "비밀번호와 기기 연결을 확인해 주세요."
@@ -1515,7 +1619,12 @@ async function send(op, data = {}, silent = false) {
         return warn(
           "메일 접수 여부를 확인하지 못했어요. 잠시 뒤 다시 확인해 주세요.",
         );
-      dispatch = result.dispatch;
+      dispatch = {
+        ...result.dispatch,
+        gmail: /@gmail\.com$/i.test(
+          (data.email || s?.recoveryEmail || "").trim(),
+        ),
+      };
     }
     if (result.mailRequested) {
       if (op === "sendReset" && s) s.version = result.version;
@@ -1544,6 +1653,37 @@ async function send(op, data = {}, silent = false) {
     if (result.code) code = result.code;
     if (!result.until || result.pictures) code = "";
     s = result;
+    // A single submit after the email callback. Keep the grade and the
+    // guardian's consent out of the login payload. Re-read the signed session
+    // before creating a child profile; never replay a password or email.
+    if (
+      firstGrade &&
+      op === "login" &&
+      initialPassword &&
+      data.method === "email"
+    ) {
+      resetTicket = "";
+      initialPassword = requireInvite = resumeCheck = false;
+      main.textContent = "서울 서버에서 저장을 확인하고 있어요.";
+      const fresh = await api({ op: "read", token, checkRegistration: true });
+      if (
+        !result.passwordSavedAt ||
+        fresh.role !== "parent" ||
+        !fresh.passwordSet ||
+        !fresh.checkedAt ||
+        fresh.recoveryStatus !== "verified" ||
+        !fresh.recoveryReceipt ||
+        fresh.recoveryReceipt !== result.recoveryReceipt
+      ) {
+        registrationCheck = { error: "passwordSave" };
+        return nav("registration");
+      }
+      s = fresh;
+      if (fresh.configured) return nav("home");
+      main.textContent = "아이 학년대를 저장하고 있어요.";
+      busy = false;
+      return await send("setup", { grade: firstGrade, consent: true });
+    }
     if (op === "login" && data.setupEmail) {
       // The session was just issued. Read it back from storage on the service
       // before submitting a separate authenticated mail request.
@@ -1666,6 +1806,15 @@ async function send(op, data = {}, silent = false) {
       (["login", "recover", "enroll"].includes(screen) ||
         (screen === "finish" && !finished));
     nav(dest[op] || (resumeHome ? "home" : screen));
+    if (
+      op === "setup" &&
+      !isDirect &&
+      parent() &&
+      s.configured &&
+      s.passwordSet &&
+      s.recoveryEmail
+    )
+      warn("비밀번호와 복구 이메일, 학년대를 서울 서버에 저장했어요.");
     if (op === "removeEmail")
       warn(
         result.mailCleanupFailed
@@ -1706,6 +1855,8 @@ document.addEventListener("click", (e) => {
     clear();
     return nav("home");
   }
+  if (!isDirect && (go === "guardian" || (go === "login" && !s)))
+    return inspectRegistration(false, false, true);
   if (go === "inspect") return inspectRegistration();
   if (go === "copyReceipt") return copyReceipt(button);
   if (go === "recheckPhone") return recheckPhone(button);
@@ -1814,6 +1965,13 @@ document.addEventListener("submit", (e) => {
   }
   if (op === "answer" && !data.value?.trim())
     return warn("답을 쓰거나 선택해 주세요.");
+  if (op === "login" && data.method === "email" && initialPassword) {
+    if (!fd.has("consent") || !Object.hasOwn(bands, data.grade)) return;
+    const grade = data.grade;
+    delete data.grade;
+    delete data.consent;
+    return send(op, data, false, grade);
+  }
   send(op, data);
 });
 main.addEventListener("input", (e) => {
@@ -1862,7 +2020,7 @@ window.addEventListener("pageshow", (e) => {
     !token &&
     !read(todayKey) &&
     !read(tempKey, tab) &&
-    screen === "connect" &&
+    ["connect", "guardian", "firstMail"].includes(screen) &&
     !isDirect
   )
     return resumeGuardian();
@@ -1975,12 +2133,18 @@ function startApp() {
     const mode = new URL(location.href).searchParams.get("guardian");
     if (
       mode === "connect" ||
-      phone?.phone ||
-      location.pathname.endsWith("/phone.html") ||
-      (!mode && ["connect", "connectSent"].includes(screen))
+      (!mode && ["connect", "connectSent"].includes(screen) && !phone?.phone)
     ) {
       history.replaceState(null, "", location.pathname);
       return inspectRegistration(false, true);
+    }
+    if (
+      phone?.phone ||
+      location.pathname.endsWith("/phone.html") ||
+      (!mode && screen === "guardian")
+    ) {
+      history.replaceState(null, "", location.pathname);
+      return inspectRegistration(false, false, true);
     }
     const first =
       mode === "mail" ||

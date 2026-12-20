@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'sha256-nI18QzmpEA7ZWMeekM9Uy0JNs3Ot8Ny3urX1U2N+MXU='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
+      content="default-src 'none'; script-src 'self' 'sha256-/1vEBruZNi+IZ+4MtWMz/UyXcH3UQVgwNlJ64juiuiA='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
     />
     <title>윙글리시 4-A 클라우드 · 우리 가족 영어 여행</title>
     <link rel="icon" href="static/app/mark.svg" />
@@ -103,6 +103,12 @@ window.verifyWinglishRoute = async function (simple = false) {
 
   // Begin in the document head, before any stylesheet, scripts or storage.
   var initial = requested ? probe() : null;
+  // Keep the fallback available without JS and if a lesson module stalls.
+  var root = document.documentElement;
+  if (requested) root.classList.add("opening-guardian");
+  function showHelp() {
+    root.classList.remove("opening-guardian");
+  }
   var timer;
   function mount() {
     if (document.readyState === "loading") return;
@@ -111,19 +117,21 @@ window.verifyWinglishRoute = async function (simple = false) {
     if (!box || !initial) return;
     box.hidden = false;
     var label = document.getElementById("phone-stage");
-    label.textContent = "가족 서버에 연결하고 있어요.";
+    label.textContent = "보호자 화면을 준비하고 있어요.";
     initial.then(function (info) {
-      label.textContent = info.recorded
-        ? "가족 서버 접속 기록 확인됨"
-        : info.message;
-      if (info.recorded)
+      if (info.recorded) {
         document.getElementById("early-number").textContent =
           "접속 번호 " + info.connection;
+      } else {
+        label.textContent = info.message;
+        showHelp();
+      }
     });
     timer = setTimeout(function () {
+      showHelp();
       document.getElementById("phone-advice").textContent =
         "입력 화면이 열리지 않으면 Safari나 Chrome에서 다시 열어 주세요.";
-    }, 9000);
+    }, 4000);
   }
   if (requested) document.addEventListener("readystatechange", mount);
   window.winglishPhone = {
@@ -136,6 +144,7 @@ window.verifyWinglishRoute = async function (simple = false) {
     finish: function () {
       var box = document.getElementById("phone-boot");
       if (box) box.hidden = true;
+      showHelp();
       clearTimeout(timer);
     },
   };
@@ -144,9 +153,9 @@ window.verifyWinglishRoute = async function (simple = false) {
     <link rel="stylesheet" href="static/app/site.css" />
     <link rel="stylesheet" href="static/app/flight.css" />
     <link rel="stylesheet" href="static/app/online.css" />
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=14" />
     <script src="static/app/model-audio.js" defer></script>
-    <script type="module" src="ui.js?v=13"></script>
+    <script type="module" src="ui.js?v=14"></script>
   </head>
   <body>
     <aside id="phone-boot" class="phone-boot" role="status" hidden>
