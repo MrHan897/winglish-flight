@@ -179,17 +179,78 @@ async function probeConnection() {
   const early = await phone?.next();
   return early || api({ op: "connection" });
 }
+function receiptTime(stamp) {
+  // The server, not the device clock, supplies this instant. Seoul uses UTC+9.
+  return new Date(stamp + 9 * 3600_000)
+    .toISOString()
+    .slice(5, 19)
+    .replace("T", " ");
+}
 function connectionStamp() {
   if (!serverProbe?.connection) return "";
   return `<div class="server-stamp phone-stamp">
-    <div class="phone-server"><span>가족 서버 연결됨 · ${esc(serverName)}</span><time>${esc(kst(serverProbe.checkedAt))}</time></div>
+    <div class="phone-server"><span>가족 서버 연결됨 · ${esc(serverName)}</span><time>${receiptTime(serverProbe.checkedAt)}</time></div>
     <div class="phone-reference"><span>접속 번호</span> <strong class="connection-code">${esc(serverProbe.connection)}</strong>
     <button type="button" data-go="recheckPhone" aria-label="접속 다시 확인">다시 확인</button></div>
     <p data-phone-warning role="status" hidden></p>
   </div>`;
 }
+const freshReceipt = () =>
+  window.verifyWinglishRoute ? window.verifyWinglishRoute() : probeConnection();
+function previousReceipt(stamp, label) {
+  stamp.classList.add("offline");
+  stamp.querySelector(".phone-server span").textContent = label;
+  stamp.querySelector(".phone-reference span").textContent = "이전 접속 번호";
+}
+let activeReceipt = null;
+let recoveryCount = 0;
+// An unauthenticated guardian has no polling session. A restored tab must
+// recheck reachability without reading, sending or resetting any input fields.
+function resumeGuardian() {
+  if (
+    isDirect ||
+    document.hidden ||
+    !["connect", "connectSent", "registration", "firstMail"].includes(screen)
+  )
+    return poll();
+  if (busy || window !== window.top) return;
+  const stamp = main.querySelector(".phone-stamp");
+  if (!stamp || registrationCheck?.error) {
+    if (
+      registrationCheck?.error === "server" ||
+      registrationCheck?.error === "device"
+    ) {
+      return inspectRegistration(
+        screen === "firstMail",
+        ["connect", "connectSent"].includes(screen),
+      );
+    }
+    return poll();
+  }
+  if (activeReceipt === stamp) return;
+  // Preserve the normal session refresh for already signed-in guardians.
+  if (s && token) poll();
+  activeReceipt = stamp;
+  previousReceipt(stamp, "서울 서버 확인 중");
+  freshReceipt()
+    .then((fresh) => {
+      if (!stamp.isConnected || busy || activeReceipt !== stamp) return;
+      if (!fresh.connection) return previousReceipt(stamp, "연결 확인 실패");
+      serverProbe = fresh;
+      stamp.querySelector(".phone-server span").textContent =
+        "가족 서버 연결됨 · " + serverName;
+      stamp.querySelector("time").textContent = receiptTime(fresh.checkedAt);
+      stamp.querySelector(".phone-reference span").textContent = "접속 번호";
+      stamp.querySelector(".connection-code").textContent = fresh.connection;
+      stamp.classList.remove("offline");
+    })
+    .finally(() => {
+      if (activeReceipt === stamp) activeReceipt = null;
+    });
+}
 async function recheckPhone(button) {
   if (busy || !serverProbe) return;
+  activeReceipt = null;
   // If there are no inputs to protect, refresh the entire result, including
   // any browser error shown after a successful reachability check.
   if (!main.querySelector("form"))
@@ -203,14 +264,9 @@ async function recheckPhone(button) {
   button.textContent = "확인 중";
   warn();
   try {
-    const fresh = window.verifyWinglishRoute
-      ? await window.verifyWinglishRoute()
-      : await probeConnection();
+    const fresh = await freshReceipt();
     if (!fresh.connection) {
-      stamp.classList.add("offline");
-      stamp.querySelector(".phone-server span").textContent = "연결 확인 실패";
-      stamp.querySelector(".phone-reference span").textContent =
-        "이전 접속 번호";
+      previousReceipt(stamp, "연결 확인 실패");
       return warn(fresh.message || "응답을 받지 못했어요. 다시 확인해 주세요.");
     }
     const read = await api({ op: "read", token, checkRegistration: true });
@@ -400,6 +456,7 @@ function registrationPanel() {
 }
 async function inspectRegistration(first = false, connecting = false) {
   if (isDirect || busy) return;
+  const before = recoveryCount;
   busy = true;
   registrationCheck = null;
   serverProbe = null;
@@ -443,6 +500,8 @@ async function inspectRegistration(first = false, connecting = false) {
   } finally {
     busy = false;
     main.setAttribute("aria-busy", "false");
+    if (before !== recoveryCount && registrationCheck?.error === "server")
+      resumeGuardian();
   }
 }
 function emailSettings() {
@@ -1761,12 +1820,25 @@ setInterval(() => {
   }
   poll();
 }, 3200);
-window.addEventListener("online", poll);
+window.addEventListener("online", () => {
+  recoveryCount++;
+  resumeGuardian();
+});
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) poll();
+  if (!document.hidden) resumeGuardian();
 });
 window.addEventListener("pageshow", (e) => {
-  if (e.persisted) location.reload();
+  if (!e.persisted) return;
+  if (
+    !s &&
+    !token &&
+    !read(todayKey) &&
+    !read(tempKey, tab) &&
+    screen === "connect" &&
+    !isDirect
+  )
+    return resumeGuardian();
+  location.reload();
 });
 window.addEventListener("storage", (e) => {
   if (e.key === todayKey && e.newValue !== token) {
