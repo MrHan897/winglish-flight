@@ -3,6 +3,32 @@ body {
   background: var(--canvas);
   letter-spacing: -0.015em;
 }
+#input-alert {
+  width: min(370px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  padding: 24px;
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 16px 55px #12152f40;
+}
+#input-alert::backdrop {
+  background: #191a3a80;
+}
+#input-alert h2 {
+  font-size: 21px;
+  margin: 0;
+}
+#input-alert p {
+  margin: 12px 0 22px;
+  word-break: keep-all;
+}
+#input-alert button {
+  width: 100%;
+}
 #top {
   background: white;
   border-bottom: 1px solid var(--line);

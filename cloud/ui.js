@@ -1,4 +1,9 @@
 import { lib, endpoint } from "./library.js";
+import {
+  minimumLength,
+  lengthError,
+  newPasswordError,
+} from "./password-policy.js";
 import { levels, bands, icons, messages, moods, topics } from "./shared.js";
 const isDirect = endpoint === "peer";
 let directMode;
@@ -137,11 +142,46 @@ function audio(text) {
   return `<div data-audio-scope><div class="listen audio-row"><button type="button" ${controls}>${icon("volume-2")}${label} 두 번 듣기</button><button type="button" ${controls} data-rate="0.75">더 느리게</button>
  <button type="button" role="switch" aria-checked="${echo}" data-echo-toggle>따라 말할 시간</button><button type="button" hidden data-stop-listening>멈추기</button></div><span role="status" class="audio-status"></span></div>`;
 }
+function inputAlert(field, message) {
+  if (!field) return warn(message);
+  if (document.getElementById("input-alert")) return;
+  const refocus = () => {
+    if (!field.isConnected) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "center" });
+  };
+  const popup = document.createElement("dialog");
+  if (typeof popup.showModal !== "function") {
+    window.alert(message);
+    return refocus();
+  }
+  popup.id = "input-alert";
+  popup.setAttribute("role", "alertdialog");
+  popup.setAttribute("aria-labelledby", "input-title");
+  popup.setAttribute("aria-describedby", "input-reason");
+  popup.innerHTML =
+    '<h2 id="input-title">입력 내용을 확인해 주세요</h2><p id="input-reason"></p><button type="button" class="primary" autofocus>확인</button>';
+  popup.querySelector("p").textContent = message;
+  popup.querySelector("button").onclick = () => popup.close();
+  popup.addEventListener(
+    "close",
+    () => {
+      popup.remove();
+      refocus();
+    },
+    { once: true },
+  );
+  document.body.append(popup);
+  popup.showModal();
+}
+const inviteMessage = `보호자 파일에서 시작 번호 16자리를 불러와 주세요. 직접 정하는 비밀번호는 ${minimumLength}자부터 쓸 수 있어요.`;
+const mismatchMessage =
+  "두 비밀번호가 일치하지 않아요. 새 비밀번호와 똑같이 입력해 주세요.";
 const passwordField = (label, name, fresh = false) =>
-  `<label>${label}<input name="${name}" type="password" autocomplete="${fresh ? "new-password" : "current-password"}" autocapitalize="none" spellcheck="false" maxlength="128" required></label>`;
+  `<label>${label}<input name="${name}" type="password" autocomplete="${fresh ? "new-password" : "current-password"}" autocapitalize="none" spellcheck="false" minlength="${minimumLength}" required></label>`;
 const passwordFields = () =>
   passwordField("새 비밀번호", "newPassword", true) +
-  '<p class="login-hint">10자 이상으로 기억하기 쉬운 나만의 문장을 써 보세요.</p>' +
+  `<p class="login-hint">${minimumLength}자 이상 입력하세요. 숫자만 써도 돼요. 길고 추측하기 어려울수록 안전해요.</p>` +
   passwordField("새 비밀번호 확인", "repeat", true);
 const rememberChoice =
   '<label class="choice"><input name="remember" type="checkbox" checked>이 기기에서 자동 로그인</label><p class="login-hint">보호자만 쓰는 기기에서 켜 주세요.</p>';
@@ -493,7 +533,7 @@ function registrationPanel() {
   if (check.loginRequired && screen === "firstMail")
     return solo(
       "처음 시작하기",
-      "<p>시작 번호와 이메일을 입력하면 비밀번호를 정할 링크를 보내요.</p>" +
+      `<p>보호자 파일의 시작 번호와 이메일을 입력하세요. 비밀번호는 메일 인증 후 ${minimumLength}자부터 정할 수 있어요.</p>` +
         form(
           "beginEnrollment",
           inviteField +
@@ -1519,7 +1559,7 @@ const errors = {
   credentials: "비밀번호를 확인해 주세요.",
   locked:
     "비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 시도해 주세요. 아이의 학습은 계속할 수 있어요.",
-  weak: "비밀번호는 10자 이상으로, 시작 번호나 단순한 숫자 반복을 피해 만들어 주세요.",
+  weak: "시작 번호나 보호자 열쇠와 다른 비밀번호를 정해 주세요.",
   different: "현재 비밀번호와 다른 비밀번호를 정해 주세요.",
   clock: "기기 날짜와 시간을 자동으로 설정한 후 다시 시도해 주세요.",
   server: "가족 서버와 연결할 수 없어요. 잠시 후 다시 확인해 주세요.",
@@ -1598,6 +1638,8 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
     result = await api({ token, version: s?.version, ...data, op });
     if (silent && (busy || stamp !== token || old !== s)) return;
     if (result.error) {
+      const form = main.querySelector(`form[data-op="${op}"]`);
+      const fields = form?.elements;
       if (
         result.error === "mailMismatch" &&
         (data.setupEmail || data.resetAfterBind)
@@ -1613,11 +1655,21 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
         s.version = result.version;
       if (result.error === "emailLink" && op === "login")
         return nav("emailExpired");
+      if (["weak", "different"].includes(result.error))
+        return inputAlert(fields?.newPassword, errors[result.error]);
+      if (["credentials", "locked"].includes(result.error))
+        return inputAlert(
+          fields?.currentPassword || fields?.password,
+          errors[result.error],
+        );
+      if (result.error === "activation" && fields?.token)
+        return inputAlert(fields.token, errors.activation);
       if (
         result.error === "auth" &&
-        (op === "beginEnrollment" || initialPassword)
+        (op === "beginEnrollment" || initialPassword || data.activate)
       )
-        return warn(
+        return inputAlert(
+          fields?.token,
           "시작 번호를 사용할 수 없어요. 이미 등록했다면 비밀번호 찾기를 이용하세요.",
         );
       if (isDirect && result.error === "offline" && s && !parent()) {
@@ -1663,13 +1715,11 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       warn(
         isDirect && result.error === "auth"
           ? "비밀번호와 기기 연결을 확인해 주세요."
-          : op === "login" && data.activate && result.error === "auth"
-            ? "이미 등록했다면 비밀번호로 로그인하세요. 시작 번호가 만료됐다면 ‘시작 번호가 없어요’를 눌러 주세요."
-            : !isDirect &&
-                result.error === "auth" &&
-                !["login", "erase"].includes(op)
-              ? "이 기기의 연결이 종료됐어요. 보호자는 비밀번호로 로그인하고 아이는 새 번호로 연결해 주세요."
-              : errors[result.error] || errors.server,
+          : !isDirect &&
+              result.error === "auth" &&
+              !["login", "erase"].includes(op)
+            ? "이 기기의 연결이 종료됐어요. 보호자는 비밀번호로 로그인하고 아이는 새 번호로 연결해 주세요."
+            : errors[result.error] || errors.server,
       );
       return;
     }
@@ -1963,12 +2013,40 @@ document.addEventListener("click", (e) => {
   nav(go);
   if (["growth", "mail", "team", "pair", "home"].includes(go)) poll();
 });
+// Required fields and malformed email addresses can stop a submit event
+// before it reaches our handler. Explain just the first invalid field.
+main.addEventListener(
+  "invalid",
+  (e) => {
+    if (isDirect) return;
+    if (document.getElementById("input-alert")) return e.preventDefault();
+    const field = e.target;
+    let message;
+    if (field.id === "invite-number") message = inviteMessage;
+    else if (field.name === "email") message = errors.email;
+    else if (field.name === "repeat")
+      message = field.value
+        ? mismatchMessage
+        : "새 비밀번호를 한 번 더 입력해 주세요.";
+    else if (field.name === "currentPassword" && !field.value)
+      message = "현재 비밀번호를 입력해 주세요.";
+    else if (
+      ["password", "newPassword", "currentPassword"].includes(field.name)
+    )
+      message = lengthError(field.value);
+    if (!message) return;
+    e.preventDefault();
+    inputAlert(field, message);
+  },
+  true,
+);
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   if (busy) return;
   const op = e.target.dataset.op;
   const fd = new FormData(e.target);
   const data = Object.fromEntries(fd);
+  const fields = e.target.elements;
   if (
     !isDirect &&
     ["connect", "connectSent"].includes(screen) &&
@@ -1991,7 +2069,8 @@ document.addEventListener("submit", (e) => {
         (screen === "enroll" || screen === "connect" || requireInvite)))
   ) {
     warn();
-    if (!checkInvite(e.target.elements.token, true)) return;
+    if (!checkInvite(fields.token, true))
+      return inputAlert(fields.token, inviteMessage);
     data.token = startDigits(data.token);
   }
   if (!isDirect && op === "login") {
@@ -2008,11 +2087,26 @@ document.addEventListener("submit", (e) => {
     } else if (screen === "recover") data.token = data.token.trim();
     else data.method = "password";
   }
+  if (!isDirect && (fd.has("password") || fd.has("currentPassword"))) {
+    const field = fields.password || fields.currentPassword;
+    const error = lengthError(field.value);
+    if (error) return inputAlert(field, error);
+  }
   if (!isDirect && fd.has("newPassword")) {
-    if (Array.from(data.newPassword.normalize("NFC").trim()).length < 10)
-      return warn(errors.weak);
+    const error = newPasswordError(data.newPassword);
+    if (error) return inputAlert(fields.newPassword, error);
+    if (
+      data.currentPassword?.normalize("NFC") ===
+      data.newPassword.normalize("NFC")
+    )
+      return inputAlert(fields.newPassword, errors.different);
+    if (
+      fields.token?.id === "invite-number" &&
+      startDigits(data.newPassword) === data.token
+    )
+      return inputAlert(fields.newPassword, errors.weak);
     if (data.newPassword !== data.repeat)
-      return warn("두 비밀번호가 일치하지 않아요. 다시 확인해 주세요.");
+      return inputAlert(fields.repeat, mismatchMessage);
     delete data.repeat;
   }
   if (op === "erase") data.confirm = data.confirm.trim();
