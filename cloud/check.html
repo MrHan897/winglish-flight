@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iQWAoMjKuVJEtN2OEkBtUCLSEzcs03B+h6gkNBT7uio='; style-src 'sha256-9fDPzO576OCWehE8FZTXyM38qdMUKCMN7TgGnjTAFlY='; img-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Buh3YczcQBmDfy9lOt/0rP9AaU+GaV9/XblIDIyuHcg='; style-src 'sha256-9fDPzO576OCWehE8FZTXyM38qdMUKCMN7TgGnjTAFlY='; img-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'" />
     <title>서울 서버 연결 확인 · 윙글리시</title>
     <style>* {
   box-sizing: border-box;
@@ -149,16 +149,16 @@ footer a {
         <strong id="receipt" hidden></strong>
         <p id="detail">Safari나 Chrome에서 열거나 아래 링크로 접속 번호를 확인하세요.</p>
       </section>
-      <a id="next" class="primary" href="./phone.html?v=12" hidden>보호자 설정 열기</a>
+      <a id="next" class="primary" href="./phone.html?v=13" hidden>보호자 설정 열기</a>
       <button id="verify" type="button" hidden>서울 서버 연결 확인</button>
       <footer>
         <p>연결되지 않으면 Safari나 Chrome에서 이 페이지를 열어 주세요. Wi-Fi와 모바일 데이터 중 다른 연결로도 시도할 수 있어요.</p>
         <a href="https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish/connection?forceFunctionRegion=ap-northeast-2">서버에서 접속 번호 직접 보기</a>
       </footer>
     </main>
-    <script>// A click must receive its own reply. The nonce is temporary, never an
+    <script>// Every probe must receive its own reply. The nonce is temporary, never an
 // account credential, and is neither stored nor carried in the URL.
-window.verifyWinglishRoute = async function () {
+window.verifyWinglishRoute = async function (simple = false) {
   // A browser's offline hint can be stale. Only the actual request tells us
   // whether the family server can be reached.
   const failure = (message, networkFailure = false) => ({
@@ -172,9 +172,9 @@ window.verifyWinglishRoute = async function () {
     ).join("");
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), 10000);
-    const response = await fetch("https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish?forceFunctionRegion=ap-northeast-2", {
+    const response = await fetch(simple ? "https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish/connection?forceFunctionRegion=ap-northeast-2" : "https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish?forceFunctionRegion=ap-northeast-2", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": simple ? "text/plain" : "application/json" },
       body: JSON.stringify({ op: "connection", nonce }),
       signal: controller.signal,
       cache: "no-store",
@@ -202,7 +202,15 @@ window.verifyWinglishRoute = async function () {
       return failure(
         "이전 응답이거나 요청이 일치하지 않아요. 페이지를 새로 열어 주세요.",
       );
-    return { connection: result.connection, checkedAt: result.checkedAt };
+    if (result.recorded !== true)
+      return failure(
+        "서울 서버의 저장 기록을 확인하지 못했어요. 다시 확인해 주세요.",
+      );
+    return {
+      connection: result.connection,
+      checkedAt: result.checkedAt,
+      recorded: true,
+    };
   } catch (error) {
     if (error.name === "AbortError")
       return failure(
@@ -288,7 +296,12 @@ window.verifyWinglishRoute = async function () {
       .toISOString()
       .slice(0, 19)
       .replace("T", " ");
-    display("ok", "접속 번호", "서울 시간 " + time, answer.connection);
+    display(
+      "ok",
+      "서울 서버 기록 확인됨",
+      "접속 번호 · 서울 시간 " + time,
+      answer.connection,
+    );
   }
 })();
 </script>

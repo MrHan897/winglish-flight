@@ -146,10 +146,9 @@ let initialPassword = false,
   dispatch = null;
 const inviteField =
   '<label>보호자 시작 번호<input name="token" inputmode="numeric" type="password" maxlength="24" placeholder="숫자 16자리" autocomplete="one-time-code" required></label>';
-const serverName =
-  cloudHost === "cxbzutimkcrgstyloqyh.supabase.co"
-    ? "윙글리시 · 서울"
-    : cloudHost || "로컬 테스트";
+const seoul = cloudHost === "cxbzutimkcrgstyloqyh.supabase.co";
+const serverName = seoul ? "윙글리시 · 서울" : cloudHost || "로컬 테스트";
+const receiptLabel = (seoul ? "서울 서버" : serverName) + " 기록 확인됨";
 function takeEmailReturn() {
   const url = new URL(location.href);
   const query = url.searchParams;
@@ -173,32 +172,63 @@ const addressInput =
 let registrationCheck = null;
 let resumeCheck = false;
 let serverProbe = null;
-async function probeConnection() {
-  // The GET also works without the cross-origin JSON POST preflight.
-  // Older servers and browsers can still use the original connection check.
-  const early = await phone?.next();
-  return early || api({ op: "connection" });
+async function freshReceipt(initial = false) {
+  const result =
+    initial && phone
+      ? await phone.next()
+      : await window.verifyWinglishRoute?.();
+  if (result?.recorded === true && result.connection) return result;
+  return {
+    message:
+      result?.message ||
+      "이번 접속의 저장 기록을 확인하지 못했어요. 새로 열어 주세요.",
+  };
 }
 function receiptTime(stamp) {
   // The server, not the device clock, supplies this instant. Seoul uses UTC+9.
   return new Date(stamp + 9 * 3600_000)
     .toISOString()
-    .slice(5, 19)
+    .slice(0, 19)
     .replace("T", " ");
 }
 function connectionStamp() {
-  if (!serverProbe?.connection) return "";
-  return `<div class="server-stamp phone-stamp">
-    <div class="phone-server"><span>가족 서버 연결됨 · ${esc(serverName)}</span><time>${receiptTime(serverProbe.checkedAt)}</time></div>
-    <div class="phone-reference"><span>접속 번호</span> <strong class="connection-code">${esc(serverProbe.connection)}</strong>
+  if (!serverProbe?.recorded) return "";
+  const prior = serverProbe.previous;
+  return `<div class="server-stamp phone-stamp${prior ? " offline" : ""}">
+    <div class="phone-server"><span>${esc(prior || receiptLabel)}</span><time>${receiptTime(serverProbe.checkedAt).slice(5)}</time></div>
+    <div class="phone-reference"><button type="button" data-go="copyReceipt" aria-label="접속 번호와 시각 복사"><span>${prior ? "이전 접속 번호" : "접속 번호"}</span> <strong class="connection-code">${esc(serverProbe.connection)}</strong><small aria-live="polite">복사</small></button>
     <button type="button" data-go="recheckPhone" aria-label="접속 다시 확인">다시 확인</button></div>
+    <p data-copy-help role="status" hidden></p>
     <p data-phone-warning role="status" hidden></p>
   </div>`;
 }
-const freshReceipt = () =>
-  window.verifyWinglishRoute ? window.verifyWinglishRoute() : probeConnection();
+async function copyReceipt(button) {
+  const receipt = serverProbe;
+  if (!receipt?.recorded || activeReceipt) return;
+  // Construct the text only from the anonymous receipt, never the surrounding form.
+  const text =
+    "접속 번호 " +
+    receipt.connection +
+    " · 서울 시간 " +
+    receiptTime(receipt.checkedAt);
+  const help = button.closest(".phone-stamp").querySelector("[data-copy-help]");
+  const label = button.querySelector("small");
+  help.hidden = true;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (receipt === serverProbe) label.textContent = "복사됨";
+  } catch {
+    if (receipt !== serverProbe) return;
+    label.textContent = "길게 누르기";
+    help.textContent = text;
+    help.hidden = false;
+  }
+}
 function previousReceipt(stamp, label) {
+  if (serverProbe) serverProbe.previous = label;
   stamp.classList.add("offline");
+  stamp.querySelector("[data-copy-help]").hidden = true;
+  stamp.querySelector("small").textContent = "복사";
   stamp.querySelector(".phone-server span").textContent = label;
   stamp.querySelector(".phone-reference span").textContent = "이전 접속 번호";
 }
@@ -237,9 +267,10 @@ function resumeGuardian() {
       if (!stamp.isConnected || busy || activeReceipt !== stamp) return;
       if (!fresh.connection) return previousReceipt(stamp, "연결 확인 실패");
       serverProbe = fresh;
-      stamp.querySelector(".phone-server span").textContent =
-        "가족 서버 연결됨 · " + serverName;
-      stamp.querySelector("time").textContent = receiptTime(fresh.checkedAt);
+      stamp.querySelector(".phone-server span").textContent = receiptLabel;
+      stamp.querySelector("time").textContent = receiptTime(
+        fresh.checkedAt,
+      ).slice(5);
       stamp.querySelector(".phone-reference span").textContent = "접속 번호";
       stamp.querySelector(".connection-code").textContent = fresh.connection;
       stamp.classList.remove("offline");
@@ -262,6 +293,7 @@ async function recheckPhone(button) {
   busy = true;
   button.disabled = true;
   button.textContent = "확인 중";
+  previousReceipt(stamp, "서버 확인 중");
   warn();
   try {
     const fresh = await freshReceipt();
@@ -362,7 +394,7 @@ function registrationPanel() {
         : "저장 상태를 확인하지 못했어요",
       connectionStamp() +
         "<p>" +
-        esc(errors[check?.error] || errors.server) +
+        esc(check?.detail || errors[check?.error] || errors.server) +
         "</p>" +
         directCheck +
         checkAgain +
@@ -465,9 +497,12 @@ async function inspectRegistration(first = false, connecting = false) {
   warn();
   try {
     if (connecting || !first || phone) {
-      serverProbe = await probeConnection();
+      serverProbe = await freshReceipt(true);
       if (connecting && !serverProbe.connection) {
-        registrationCheck = { error: "server" };
+        registrationCheck = {
+          error: "server",
+          detail: errors.server + " " + serverProbe.message,
+        };
         return nav("connect");
       }
     }
@@ -1351,18 +1386,16 @@ async function api(input) {
       storage.setItem(space + ".probe", "1");
       storage.removeItem(space + ".probe");
     }
-    if (input.op !== "connection") {
-      let timeout;
-      try {
-        input = await Promise.race([
-          import("./device.js").then((device) => device.signed(input)),
-          new Promise((_, reject) => {
-            timeout = setTimeout(() => reject(Error("device")), 8000);
-          }),
-        ]);
-      } finally {
-        clearTimeout(timeout);
-      }
+    let timeout;
+    try {
+      input = await Promise.race([
+        import("./device.js").then((device) => device.signed(input)),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(Error("device")), 8000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
     }
   } catch {
     return { error: "device" };
@@ -1383,12 +1416,6 @@ async function api(input) {
       },
     );
     const body = await response.json();
-    if (input.op === "connection")
-      return response.ok &&
-        /^[A-F0-9]{12}$/.test(body.connection) &&
-        Number.isSafeInteger(body.checkedAt)
-        ? body
-        : { error: "server" };
     return body.role ||
       body.error ||
       body.exit ||
@@ -1680,6 +1707,7 @@ document.addEventListener("click", (e) => {
     return nav("home");
   }
   if (go === "inspect") return inspectRegistration();
+  if (go === "copyReceipt") return copyReceipt(button);
   if (go === "recheckPhone") return recheckPhone(button);
   if (go === "connect") return inspectRegistration(false, true);
   if (go === "firstMail") return inspectRegistration(true);

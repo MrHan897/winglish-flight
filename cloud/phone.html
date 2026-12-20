@@ -7,113 +7,13 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'sha256-Dvtax2bOt93ev2mPbMr5JqIE7DGkFhazuwAgwAoD5Oo=' 'sha256-fdNtfC7TxYWbkXFcVAcGs41DXdXwTvkieQhn4KKhwv0='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
+      content="default-src 'none'; script-src 'self' 'sha256-nI18QzmpEA7ZWMeekM9Uy0JNs3Ot8Ny3urX1U2N+MXU='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
     />
     <title>윙글리시 4-A 클라우드 · 우리 가족 영어 여행</title>
     <link rel="icon" href="static/app/mark.svg" />
-    <script>// Run independently of the lesson modules, audio player and IndexedDB.
-// Only accept a number returned by the server, never one from the URL or storage.
-(function () {
-  "use strict";
-  var address = "https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish/connection?forceFunctionRegion=ap-northeast-2";
-  var onPhone = /\/phone\.html$/.test(location.pathname);
-  var requested =
-    onPhone || /[?&]guardian=(connect|check|mail)(&|$)/.test(location.search);
-  if (!window.Promise) return;
-
-  function probe() {
-    return new Promise(function (done) {
-      var req = new XMLHttpRequest();
-      req.open("GET", address, true);
-      req.setRequestHeader("Accept", "application/json");
-      req.timeout = 8000;
-      req.onload = function () {
-        try {
-          var data = JSON.parse(req.responseText);
-          if (
-            req.status === 200 &&
-            typeof data.connection === "string" &&
-            /^[A-F0-9]{12}$/.test(data.connection) &&
-            typeof data.checkedAt === "number" &&
-            data.checkedAt > 0 &&
-            isFinite(new Date(data.checkedAt).getTime())
-          ) {
-            return done(data);
-          }
-        } catch (ignored) {}
-        done(null);
-      };
-      req.onerror =
-        req.ontimeout =
-        req.onabort =
-          function () {
-            done(null);
-          };
-      req.send();
-    }).catch(function () {
-      return null;
-    });
-  }
-
-  // Begin in the document head, before any stylesheet, scripts or storage.
-  var initial = requested ? probe() : null;
-  var timer;
-  function mount() {
-    if (document.readyState === "loading") return;
-    document.removeEventListener("readystatechange", mount);
-    var box = document.getElementById("phone-boot");
-    if (!box || !initial) return;
-    box.hidden = false;
-    var label = document.getElementById("phone-stage");
-    label.textContent = "가족 서버에 연결하고 있어요.";
-    initial.then(function (info) {
-      label.textContent = info
-        ? "가족 서버 연결됨"
-        : "가족 서버 응답을 받지 못했어요.";
-      if (info)
-        document.getElementById("early-number").textContent =
-          "접속 번호 " + info.connection;
-    });
-    timer = setTimeout(function () {
-      document.getElementById("phone-advice").textContent =
-        "입력 화면이 열리지 않으면 Safari나 Chrome에서 다시 열어 주세요.";
-    }, 9000);
-  }
-  if (requested) document.addEventListener("readystatechange", mount);
-  window.winglishPhone = {
-    phone: onPhone,
-    next: function () {
-      var request = initial || probe();
-      initial = null;
-      return request;
-    },
-    finish: function () {
-      var box = document.getElementById("phone-boot");
-      if (box) box.hidden = true;
-      clearTimeout(timer);
-    },
-  };
-})();
-</script>
-    <link rel="stylesheet" href="static/app/site.css" />
-    <link rel="stylesheet" href="static/app/flight.css" />
-    <link rel="stylesheet" href="static/app/online.css" />
-    <link rel="stylesheet" href="style.css?v=9" />
-    <script src="static/app/model-audio.js" defer></script>
-    <script type="module" src="ui.js?v=12"></script>
-  </head>
-  <body>
-    <aside id="phone-boot" class="phone-boot" role="status">
-      <strong id="phone-stage">윙글리시 가족 서버 확인</strong>
-      <b id="early-number"></b>
-      <p id="phone-advice">아래 링크에서는 로그인 없이 접속 번호만 확인할 수 있어요.</p>
-      <a href="./check.html">서울 서버 연결 확인</a>
-      <a id="direct-connection" href="https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish/connection?forceFunctionRegion=ap-northeast-2" target="_blank" rel="noreferrer noopener">서버에서 접속 번호 직접 보기</a>
-      <noscript>보호자 설정을 사용하려면 Safari나 Chrome에서 자바스크립트를 켜 주세요.</noscript>
-    </aside>
-    <script>// A click must receive its own reply. The nonce is temporary, never an
+    <script>// Every probe must receive its own reply. The nonce is temporary, never an
 // account credential, and is neither stored nor carried in the URL.
-window.verifyWinglishRoute = async function () {
+window.verifyWinglishRoute = async function (simple = false) {
   // A browser's offline hint can be stale. Only the actual request tells us
   // whether the family server can be reached.
   const failure = (message, networkFailure = false) => ({
@@ -127,9 +27,9 @@ window.verifyWinglishRoute = async function () {
     ).join("");
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), 10000);
-    const response = await fetch("https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish?forceFunctionRegion=ap-northeast-2", {
+    const response = await fetch(simple ? "https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish/connection?forceFunctionRegion=ap-northeast-2" : "https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish?forceFunctionRegion=ap-northeast-2", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": simple ? "text/plain" : "application/json" },
       body: JSON.stringify({ op: "connection", nonce }),
       signal: controller.signal,
       cache: "no-store",
@@ -157,7 +57,15 @@ window.verifyWinglishRoute = async function () {
       return failure(
         "이전 응답이거나 요청이 일치하지 않아요. 페이지를 새로 열어 주세요.",
       );
-    return { connection: result.connection, checkedAt: result.checkedAt };
+    if (result.recorded !== true)
+      return failure(
+        "서울 서버의 저장 기록을 확인하지 못했어요. 다시 확인해 주세요.",
+      );
+    return {
+      connection: result.connection,
+      checkedAt: result.checkedAt,
+      recorded: true,
+    };
   } catch (error) {
     if (error.name === "AbortError")
       return failure(
@@ -176,7 +84,79 @@ window.verifyWinglishRoute = async function () {
     clearTimeout(timer);
   }
 };
+// Run independently of the lesson modules, audio player and IndexedDB.
+// Only accept a number returned by the server, never one from the URL or storage.
+(function () {
+  "use strict";
+  var onPhone = /\/phone\.html$/.test(location.pathname);
+  var requested =
+    onPhone || /[?&]guardian=(connect|check|mail)(&|$)/.test(location.search);
+  if (!window.Promise) return;
+
+  function probe() {
+    // Try the normal route only on a transport failure. Never mask a
+    // mismatched reply or an unconfirmed write with another attempt.
+    return window.verifyWinglishRoute(true).then(function (info) {
+      return info.networkFailure ? window.verifyWinglishRoute() : info;
+    });
+  }
+
+  // Begin in the document head, before any stylesheet, scripts or storage.
+  var initial = requested ? probe() : null;
+  var timer;
+  function mount() {
+    if (document.readyState === "loading") return;
+    document.removeEventListener("readystatechange", mount);
+    var box = document.getElementById("phone-boot");
+    if (!box || !initial) return;
+    box.hidden = false;
+    var label = document.getElementById("phone-stage");
+    label.textContent = "가족 서버에 연결하고 있어요.";
+    initial.then(function (info) {
+      label.textContent = info.recorded
+        ? "가족 서버 접속 기록 확인됨"
+        : info.message;
+      if (info.recorded)
+        document.getElementById("early-number").textContent =
+          "접속 번호 " + info.connection;
+    });
+    timer = setTimeout(function () {
+      document.getElementById("phone-advice").textContent =
+        "입력 화면이 열리지 않으면 Safari나 Chrome에서 다시 열어 주세요.";
+    }, 9000);
+  }
+  if (requested) document.addEventListener("readystatechange", mount);
+  window.winglishPhone = {
+    phone: onPhone,
+    next: function () {
+      var request = initial || probe();
+      initial = null;
+      return request;
+    },
+    finish: function () {
+      var box = document.getElementById("phone-boot");
+      if (box) box.hidden = true;
+      clearTimeout(timer);
+    },
+  };
+})();
 </script>
+    <link rel="stylesheet" href="static/app/site.css" />
+    <link rel="stylesheet" href="static/app/flight.css" />
+    <link rel="stylesheet" href="static/app/online.css" />
+    <link rel="stylesheet" href="style.css?v=13" />
+    <script src="static/app/model-audio.js" defer></script>
+    <script type="module" src="ui.js?v=13"></script>
+  </head>
+  <body>
+    <aside id="phone-boot" class="phone-boot" role="status">
+      <strong id="phone-stage">윙글리시 가족 서버 확인</strong>
+      <b id="early-number"></b>
+      <p id="phone-advice">아래 링크에서는 로그인 없이 접속 번호만 확인할 수 있어요.</p>
+      <a href="./check.html">서울 서버 연결 확인</a>
+      <a id="direct-connection" href="https://cxbzutimkcrgstyloqyh.supabase.co/functions/v1/winglish/connection?forceFunctionRegion=ap-northeast-2" target="_blank" rel="noreferrer noopener">서버에서 접속 번호 직접 보기</a>
+      <noscript>보호자 설정을 사용하려면 Safari나 Chrome에서 자바스크립트를 켜 주세요.</noscript>
+    </aside>
     <header id="top"></header>
     <p id="notice" role="status" hidden></p>
     <main id="main" tabindex="-1">

@@ -724,7 +724,7 @@ footer a {
 }
 .phone-reference {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   margin-top: 5px;
 }
 .connection-code {
@@ -747,6 +747,33 @@ footer a {
   border: 1px solid #96cabb;
   background: white;
 }
+.phone-reference [data-go="copyReceipt"] {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-items: start;
+  align-items: center;
+  gap: 0 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.phone-reference .connection-code {
+  grid-column: 1/-1;
+}
+.phone-reference small {
+  grid-area: 1/2;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.phone-stamp [data-copy-help] {
+  font-size: 14px;
+  user-select: all;
+  -webkit-user-select: all;
+  line-height: 1.4;
+}
 .phone-stamp [data-phone-warning]:not([hidden]) {
   font-size: 15px;
   background: #fff5cf;
@@ -764,13 +791,6 @@ footer a {
   .phone-server time {
     font-size: 13px;
   }
-  .phone-reference {
-    grid-template-columns: 1fr auto;
-    row-gap: 1px;
-  }
-  .phone-reference button {
-    grid-area: 1/2/3/3;
-  }
   .phone-reference span {
     font-size: 13px;
   }
@@ -782,8 +802,9 @@ footer a {
   }
 }
 @media (max-height: 460px) {
-  .phone-server {
-    display: none;
+  .phone-server,
+  .phone-server time {
+    font-size: 13px;
   }
   .phone-stamp {
     padding: 4px 10px;
