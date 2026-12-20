@@ -115,12 +115,14 @@ let selected = null,
 const stop = window.attachModelAudio?.(document.body) || (() => {});
 const parent = () => s?.role === "parent";
 function warn(text = "") {
-  const inline = main.querySelector(
-    "[data-phone-warning]:not(details:not([open]) *)",
-  );
+  const inline =
+    main.querySelector("#invite-error") ||
+    main.querySelector("[data-phone-warning]:not(details:not([open]) *)");
   if (inline) {
     inline.textContent = text;
     inline.hidden = !text;
+    if (text && inline.id === "invite-error")
+      inline.scrollIntoView({ block: "nearest" });
   }
   notice.textContent = text;
   notice.hidden = Boolean(inline) || !text;
@@ -149,8 +151,63 @@ let resetTicket = "";
 let initialPassword = false,
   requireInvite = false,
   dispatch = null;
-const inviteField =
-  '<label>보호자 시작 번호<input name="token" inputmode="numeric" type="password" maxlength="24" placeholder="숫자 16자리" autocomplete="one-time-code" required></label>';
+const inviteField = `<div class="invite-entry">
+    <div class="invite-title"><label for="invite-number">보호자 시작 번호</label><span id="invite-count" aria-hidden="true">0 / 16</span></div>
+    <input name="token" id="invite-number" inputmode="numeric" type="password" maxlength="64" placeholder="숫자 16자리" autocomplete="one-time-code" required aria-describedby="invite-help">
+    <p id="invite-help" role="status">처음 받은 보호자 파일의 숫자 16자리를 입력해 주세요.</p>
+    <input type="file" id="invite-file" accept=".txt,text/plain" hidden>
+    <button type="button" data-go="readInvite" class="invite-load">파일에서 시작 번호 불러오기</button>
+  </div>`;
+const startDigits = (value) => value.replace(/[\s-]/g, "");
+function checkInvite(field, submitted = false, imported = false) {
+  const value = startDigits(field.value);
+  const count = value.replace(/\D/g, "").length;
+  const valid = /^\d{16}$/.test(value);
+  const help = main.querySelector("#invite-help");
+  main.querySelector("#invite-count").textContent = count + " / 16";
+  field.setAttribute("aria-invalid", String(!valid && (submitted || !!value)));
+  const missing = 16 - count;
+  const message = valid
+    ? imported
+      ? "시작 번호 16자리를 불러왔어요."
+      : "16자리를 입력했어요."
+    : missing > 0 && /^\d*$/.test(value)
+      ? "숫자 " + missing + "자리를 더 입력해 주세요."
+      : "보호자 파일에 있는 숫자 16자리만 입력해 주세요.";
+  help.textContent =
+    (submitted && !valid && field.form.dataset.op === "beginEnrollment"
+      ? "아직 메일을 요청하지 않았어요. "
+      : "") + message;
+  if (submitted && !valid) {
+    field.focus({ preventScroll: true });
+    field.closest(".invite-entry").scrollIntoView({ block: "center" });
+  }
+  return valid;
+}
+// Read the private text locally. Only the normal number field has a form name.
+async function readInviteFile(picker) {
+  const file = picker.files?.[0];
+  if (!file) return;
+  picker.value = "";
+  const field = main.querySelector("#invite-number");
+  const before = field.value;
+  warn();
+  try {
+    if (!/\.txt$/i.test(file.name) || file.size > 8192) throw Error();
+    const contents = await file.text();
+    const candidates = contents.match(/(?<!\d)(?:\d[ -]?){15}\d(?!\d)/g);
+    if (candidates?.length !== 1) throw Error();
+    if (!field.isConnected || field.value !== before || busy) return;
+    field.value = startDigits(candidates[0]);
+    checkInvite(field, false, true);
+  } catch {
+    if (!field.isConnected || field.value !== before || busy) return;
+    field.value = "";
+    checkInvite(field, true);
+    main.querySelector("#invite-help").textContent =
+      "보호자 파일을 확인해 주세요. winglish-guardian-start.txt에서 시작 번호 16자리를 찾을 수 있어요.";
+  }
+}
 const seoul = cloudHost === "cxbzutimkcrgstyloqyh.supabase.co";
 const serverName = seoul ? "윙글리시 · 서울" : cloudHost || "로컬 테스트";
 const receiptLabel = (seoul ? "서울 서버" : serverName) + " 기록 확인됨";
@@ -372,7 +429,7 @@ function connectPanel(check, stamp) {
         (s.emailBinding === "pending"
           ? '<div class="mail-instruction">' +
             icon("mail") +
-            "<div><strong>메일에서 이메일 인증하기</strong><p>메일이 오면 바로 열어 주세요. 첫 인증은 요청 후 5분 안에 Confirm email address를 누르세요. 인증된 주소라면 Sign in을 누르세요. 복구 이메일이 연결되고 새 비밀번호 설정 화면이 열려요. 방금 저장한 비밀번호를 유지하려면 변경하지 않아도 돼요.</p></div></div>" +
+            "<div><strong>메일에서 이메일 인증하기</strong><p>5분 안에 최신 메일에서 ‘이메일 인증하기’ 또는 ‘보호자 인증하기’를 누르세요. 영문 메일에서는 Confirm email address 또는 Sign in을 누르세요. 복구 이메일이 연결되고 새 비밀번호 설정 화면이 열려요. 방금 저장한 비밀번호를 유지하려면 변경하지 않아도 돼요.</p></div></div>" +
             btn("인증 상태 다시 확인", "connect", "primary") +
             '<details class="key-help"><summary>메일이 오지 않았나요?</summary><p>스팸함을 확인하세요. 새로 요청하면 이전 링크는 만료돼요.</p>' +
             retryBindingForm() +
@@ -436,10 +493,12 @@ function registrationPanel() {
   if (check.loginRequired && screen === "firstMail")
     return solo(
       "처음 시작하기",
-      "<p>시작 번호는 처음 한 번만 필요해요. 이메일에서 링크를 누르면 비밀번호 설정으로 이어져요.</p>" +
+      "<p>시작 번호와 이메일을 입력하면 비밀번호를 정할 링크를 보내요.</p>" +
         form(
           "beginEnrollment",
-          inviteField + addressInput,
+          inviteField +
+            addressInput +
+            '<p id="invite-error" role="alert" hidden></p>',
           "첫 설정 메일 받기",
         ) +
         btn("이미 등록했다면 비밀번호 찾기", "forgot", "quiet") +
@@ -669,13 +728,13 @@ function emailFlow() {
             " 주소로 재설정 메일을 요청했어요.</p>"
           : ""
         : "<p>이미 등록된 보호자 이메일로만 보내요. 개인정보 보호를 위해 이 화면에서는 발송 여부를 확인할 수 없어요.</p>") +
-        `<div class="mail-instruction">${icon("mail")}<div><strong>${initial || bind ? "5분 안에 " : ""}메일의 링크를 눌러 주세요</strong><p>가장 최근에 온 Supabase 메일에서 <b>Sign in</b> 또는 <b>Confirm email address</b>를 누르면 ${bind ? "등록이 끝나요." : initial ? "첫 설정으로 이어져요." : "새 비밀번호를 정할 수 있어요."}</p></div></div>` +
+        `<div class="mail-instruction">${icon("mail")}<div><strong>${initial || bind ? "5분 안에 " : ""}메일의 링크를 눌러 주세요</strong><p>최신 메일에서 <b>보호자 인증하기</b> 또는 <b>이메일 인증하기</b>를 누르면 ${bind ? "등록이 끝나요." : initial ? "첫 설정으로 이어져요." : "새 비밀번호를 정할 수 있어요."}</p><p>영문 메일은 Sign in 또는 Confirm email address를 누르세요.</p></div></div>` +
         (dispatch?.gmail
           ? '<a class="primary mail-open" href="https://mail.google.com/mail/" target="_blank" rel="noopener noreferrer">Gmail 열기 ↗</a>'
           : "") +
         details(
           "메일이 도착하지 않았나요?",
-          "<p>스팸함을 확인해 주세요. 무료 발송은 시간당 최대 2통이에요.</p>" +
+          "<p>스팸함도 확인해 주세요. 기본 발송 서비스는 시간당 최대 2통이에요.</p>" +
             receipt +
             btn("주소 확인 · 다시 요청", retry, "secondary"),
         ) +
@@ -1456,7 +1515,7 @@ const errors = {
   device:
     "기기 정보를 저장할 수 없어요. 일반 브라우저에서 사이트 저장을 허용한 뒤 다시 시도하세요.",
   activation:
-    "시작 번호 16자리를 확인해 주세요. 다섯 번 틀리면 ‘시작 번호가 없어요’를 눌러 주세요.",
+    "시작 번호가 일치하지 않아요. 보호자 파일에서 다시 불러와 주세요. 다섯 번 틀리면 번호를 쓸 수 없어요.",
   credentials: "비밀번호를 확인해 주세요.",
   locked:
     "비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 시도해 주세요. 아이의 학습은 계속할 수 있어요.",
@@ -1849,6 +1908,7 @@ document.addEventListener("click", (e) => {
   if (!button || busy) return;
   if (button.hasAttribute("data-echo-toggle")) echo = !echo;
   const { go, op, payload } = button.dataset;
+  if (go === "readInvite") return main.querySelector("#invite-file")?.click();
   if (op) return send(op, JSON.parse(payload));
   if (!go) return;
   if (go === "exit") {
@@ -1930,9 +1990,9 @@ document.addEventListener("submit", (e) => {
       (op === "login" &&
         (screen === "enroll" || screen === "connect" || requireInvite)))
   ) {
-    data.token = data.token.replace(/[\s-]/g, "");
-    if (!/^\d{16}$/.test(data.token))
-      return warn("보호자 시작 번호 16자리를 입력해 주세요.");
+    warn();
+    if (!checkInvite(e.target.elements.token, true)) return;
+    data.token = startDigits(data.token);
   }
   if (!isDirect && op === "login") {
     data.remember = fd.has("remember");
@@ -1974,7 +2034,14 @@ document.addEventListener("submit", (e) => {
   }
   send(op, data);
 });
+main.addEventListener("change", (e) => {
+  if (e.target.id === "invite-file") readInviteFile(e.target);
+});
 main.addEventListener("input", (e) => {
+  if (e.target.id === "invite-number") {
+    warn();
+    checkInvite(e.target);
+  }
   if (screen === "question" && s?.question && e.target.name === "value")
     put(draftKey, JSON.stringify({ id: qid(), value: e.target.value }), tab);
 });

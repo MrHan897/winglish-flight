@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self'; script-src 'sha256-gIivMC5la+qF7+zbPBlDmocK6iT94/RCm6grvQqTvcg='; style-src 'sha256-qaRGoYR8ym3wK0oGxdGS3k/ry9fL2tWQ1/x7ItAoPKs='">
+<title>윙글리시 · 한글 인증 메일 설정</title><style>*{box-sizing:border-box}body{margin:0;background:#f6f7fc;color:#202540;font:16px/1.6 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}main{max-width:580px;padding:18px 14px 42px;margin:auto}header{font-size:21px;color:#5041dc;font-weight:bold}h1{margin:8px 0;font-size:24px}h2{margin:0 0 8px;font-size:19px}section{margin-top:14px;border-radius:18px;background:white;padding:18px;border:1px solid #e3e6f2}p{margin:6px 0 12px;color:#495570}button,a{display:block;width:100%;border-radius:12px;padding:12px 10px;text-align:center;text-decoration:none;font:inherit;cursor:pointer;border:none;background:#efedff;color:#4432c7;font-weight:700;margin:8px 0}a{background:#5041dc;color:#fff}small{font-size:14px;color:#176349}details{margin-top:15px;border-top:1px solid #e3e6f2}summary{padding:14px 0 4px;font-weight:700;cursor:pointer}textarea{width:100%;height:100px;font-size:16px}b{color:#28235f}li{margin:7px 0}ul{padding-left:20px}img{width:100%;display:block;border-radius:14px;margin-bottom:14px}</style></head>
+<body><main><header>윙글리시</header><h1>한글 인증 메일 설정</h1>
+<p>운영자가 한 번만 설정하면 돼요. 이 페이지는 비밀번호를 받거나 저장하지 않아요.</p>
+<section><h2>1. Gmail 발신 연결</h2>
+<p>Google 2단계 인증을 켠 뒤 ‘윙글리시’용 앱 비밀번호를 만드세요. 발신 계정을 연결했다면 2번으로 가세요.</p>
+<a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer noopener">Google 앱 비밀번호 만들기 ↗</a>
+<p>Supabase에서 <b>Enable custom SMTP</b>를 켜고 아래 내용을 저장하세요.</p>
+<ul><li>발신 주소와 Username에 본인 Gmail 주소</li><li>Sender name에 윙글리시</li><li>Host에 smtp.gmail.com, Port에 465</li><li>Password에 Google 앱 비밀번호</li></ul>
+<p>앱 비밀번호는 Supabase의 Password 칸에만 넣으세요. 보호자 시작 번호는 별도로 사용해요.</p>
+<a href="https://supabase.com/dashboard/project/cxbzutimkcrgstyloqyh/auth/smtp" target="_blank" rel="noreferrer noopener">서울 서버 발신 설정 열기 ↗</a></section>
+<section><h2>2. 인증 메일을 한글로 변경</h2>
+<img src="static/media/wingo.webp" alt="윙글리시 인증 메일에 들어가는 윙고 이미지">
+<p>아래와 같은 이름의 양식을 Supabase에서 열고 제목은 <b>Subject</b>에, 본문은 <b>Source</b>에 붙여넣으세요. 양식마다 <b>Save changes</b>를 누르세요.</p>
+<a href="https://supabase.com/dashboard/project/cxbzutimkcrgstyloqyh/auth/templates" target="_blank" rel="noreferrer noopener">메일 양식 설정 열기 ↗</a>
+<details open><summary>Magic Link</summary><p>기존 주소 인증과 비밀번호 찾기</p><b>[윙글리시] 보호자 인증을 완료해 주세요</b><button type="button">제목 복사</button><textarea readonly hidden aria-label="제목">[윙글리시] 보호자 인증을 완료해 주세요</textarea><small role="status"></small><button type="button">본문 HTML 복사</button><textarea readonly hidden aria-label="본문 HTML">&lt;!doctype html&gt;
+&lt;html lang="ko"&gt;
+&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;[윙글리시] 보호자 인증을 완료해 주세요&lt;/title&gt;&lt;/head&gt;
+&lt;body style="margin:0;background:#f3f4fc;color:#202540;font-family:'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif"&gt;
+&lt;table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4fc"&gt;&lt;tr&gt;&lt;td align="center" style="padding:22px 12px"&gt;
+&lt;table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:520px;border-radius:21px;border:1px solid #e3e6f2"&gt;
+&lt;tr&gt;&lt;td style="padding:19px 24px 17px;font-size:23px;letter-spacing:-1px;font-weight:bold;color:#5041dc"&gt;윙글리시 &lt;span style="font-size:13px;color:#606988;letter-spacing:0"&gt;&amp;nbsp; 가족 영어&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;img width="520" src="https://mrhan897.github.io/winglish-flight/cloud/static/media/wingo.webp" alt="윙글리시 · 노란 비행기를 타고 날아가는 윙고" style="display:block;width:100%;height:auto;border:0;max-width:520px"&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td style="padding:24px"&gt;
+&lt;h1 style="font-size:23px;line-height:1.45;letter-spacing:-.8px;margin:0 0 10px;color:#202540"&gt;보호자 인증을 계속해 주세요&lt;/h1&gt;
+&lt;p style="font-size:16px;line-height:1.65;margin:0 0 22px;color:#495570;word-break:keep-all"&gt;아래 버튼을 누르면 요청하신 설정으로 바로 이어져요. 가장 최근에 받은 메일을 사용해 주세요.&lt;/p&gt;
+&lt;table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"&gt;&lt;tr&gt;&lt;td align="center" bgcolor="#5041dc" style="border-radius:13px"&gt;&lt;a href="{{ .ConfirmationURL }}" style="display:block;padding:16px 10px;color:#ffffff;font-size:17px;font-weight:bold;text-decoration:none;line-height:1.35"&gt;보호자 인증하기&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;p style="font-size:13px;line-height:1.65;color:#59647d;margin:21px 0 0;word-break:keep-all"&gt;직접 요청하지 않으셨다면 이 메일을 무시해 주세요. 인증 링크는 다른 사람과 공유하지 마세요.&lt;/p&gt;
+&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/body&gt;&lt;/html&gt;</textarea><small role="status"></small></details><details ><summary>Confirm signup</summary><p>처음 인증하는 주소</p><b>[윙글리시] 보호자 이메일을 인증해 주세요</b><button type="button">제목 복사</button><textarea readonly hidden aria-label="제목">[윙글리시] 보호자 이메일을 인증해 주세요</textarea><small role="status"></small><button type="button">본문 HTML 복사</button><textarea readonly hidden aria-label="본문 HTML">&lt;!doctype html&gt;
+&lt;html lang="ko"&gt;
+&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;[윙글리시] 보호자 이메일을 인증해 주세요&lt;/title&gt;&lt;/head&gt;
+&lt;body style="margin:0;background:#f3f4fc;color:#202540;font-family:'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif"&gt;
+&lt;table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4fc"&gt;&lt;tr&gt;&lt;td align="center" style="padding:22px 12px"&gt;
+&lt;table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:520px;border-radius:21px;border:1px solid #e3e6f2"&gt;
+&lt;tr&gt;&lt;td style="padding:19px 24px 17px;font-size:23px;letter-spacing:-1px;font-weight:bold;color:#5041dc"&gt;윙글리시 &lt;span style="font-size:13px;color:#606988;letter-spacing:0"&gt;&amp;nbsp; 가족 영어&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;img width="520" src="https://mrhan897.github.io/winglish-flight/cloud/static/media/wingo.webp" alt="윙글리시 · 노란 비행기를 타고 날아가는 윙고" style="display:block;width:100%;height:auto;border:0;max-width:520px"&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td style="padding:24px"&gt;
+&lt;h1 style="font-size:23px;line-height:1.45;letter-spacing:-.8px;margin:0 0 10px;color:#202540"&gt;윙글리시에 오신 걸 환영해요&lt;/h1&gt;
+&lt;p style="font-size:16px;line-height:1.65;margin:0 0 22px;color:#495570;word-break:keep-all"&gt;아래 버튼을 누르면 보호자 이메일 인증이 이어져요. 처음 받은 메일은 요청 후 5분 안에 열어 주세요.&lt;/p&gt;
+&lt;table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"&gt;&lt;tr&gt;&lt;td align="center" bgcolor="#5041dc" style="border-radius:13px"&gt;&lt;a href="{{ .ConfirmationURL }}" style="display:block;padding:16px 10px;color:#ffffff;font-size:17px;font-weight:bold;text-decoration:none;line-height:1.35"&gt;이메일 인증하기&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;p style="font-size:13px;line-height:1.65;color:#59647d;margin:21px 0 0;word-break:keep-all"&gt;직접 요청하지 않으셨다면 이 메일을 무시해 주세요. 인증 링크는 다른 사람과 공유하지 마세요.&lt;/p&gt;
+&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/body&gt;&lt;/html&gt;</textarea><small role="status"></small></details><details ><summary>Reset Password</summary><p>비밀번호 재설정 전용 메일</p><b>[윙글리시] 비밀번호 재설정 안내</b><button type="button">제목 복사</button><textarea readonly hidden aria-label="제목">[윙글리시] 비밀번호 재설정 안내</textarea><small role="status"></small><button type="button">본문 HTML 복사</button><textarea readonly hidden aria-label="본문 HTML">&lt;!doctype html&gt;
+&lt;html lang="ko"&gt;
+&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;[윙글리시] 비밀번호 재설정 안내&lt;/title&gt;&lt;/head&gt;
+&lt;body style="margin:0;background:#f3f4fc;color:#202540;font-family:'Apple SD Gothic Neo','Malgun Gothic',Arial,sans-serif"&gt;
+&lt;table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4fc"&gt;&lt;tr&gt;&lt;td align="center" style="padding:22px 12px"&gt;
+&lt;table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:520px;border-radius:21px;border:1px solid #e3e6f2"&gt;
+&lt;tr&gt;&lt;td style="padding:19px 24px 17px;font-size:23px;letter-spacing:-1px;font-weight:bold;color:#5041dc"&gt;윙글리시 &lt;span style="font-size:13px;color:#606988;letter-spacing:0"&gt;&amp;nbsp; 가족 영어&lt;/span&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;img width="520" src="https://mrhan897.github.io/winglish-flight/cloud/static/media/wingo.webp" alt="윙글리시 · 노란 비행기를 타고 날아가는 윙고" style="display:block;width:100%;height:auto;border:0;max-width:520px"&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td style="padding:24px"&gt;
+&lt;h1 style="font-size:23px;line-height:1.45;letter-spacing:-.8px;margin:0 0 10px;color:#202540"&gt;새 비밀번호를 정해 주세요&lt;/h1&gt;
+&lt;p style="font-size:16px;line-height:1.65;margin:0 0 22px;color:#495570;word-break:keep-all"&gt;보호자 비밀번호를 다시 설정하려면 아래 버튼을 눌러 주세요. 아이의 학습 기록은 그대로 유지돼요.&lt;/p&gt;
+&lt;table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"&gt;&lt;tr&gt;&lt;td align="center" bgcolor="#5041dc" style="border-radius:13px"&gt;&lt;a href="{{ .ConfirmationURL }}" style="display:block;padding:16px 10px;color:#ffffff;font-size:17px;font-weight:bold;text-decoration:none;line-height:1.35"&gt;새 비밀번호 설정하기&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;p style="font-size:13px;line-height:1.65;color:#59647d;margin:21px 0 0;word-break:keep-all"&gt;직접 요청하지 않으셨다면 이 메일을 무시해 주세요. 인증 링크는 다른 사람과 공유하지 마세요.&lt;/p&gt;
+&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/body&gt;&lt;/html&gt;</textarea><small role="status"></small></details></section>
+<section><h2>3. 실제 메일 확인</h2>
+<p>보호자 파일에서 시작 번호를 불러온 뒤 첫 설정 메일을 요청하세요. 가장 최근에 온 메일에서 인증 버튼을 눌러 주세요.</p>
+<a href="./?guardian=mail&amp;v=15" target="_blank" rel="noreferrer noopener">첫 설정으로 이동 ↗</a></section>
+</main><script>document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const t=b.nextElementSibling;
+  const message=t.nextElementSibling;
+  try{await navigator.clipboard.writeText(t.value);
+    message.textContent="복사했어요. 설정 화면에 붙여넣어 주세요.";
+    t.hidden=true;
+  }catch{
+    t.hidden=false;t.focus();t.select();
+    message.textContent="선택한 글을 길게 눌러 복사해 주세요.";
+  }
+});</script></body></html>

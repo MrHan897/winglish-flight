@@ -825,6 +825,55 @@ footer a {
 }
 
 /* Keep connection details available without asking families to diagnose setup. */
+.invite-entry {
+  min-width: 0;
+  scroll-margin: 20px;
+}
+.invite-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+}
+#invite-count {
+  color: var(--deep);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.invite-entry #invite-file[hidden] {
+  display: none;
+}
+#invite-help,
+#invite-error {
+  margin: 5px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#invite-number[aria-invalid="true"] {
+  border-color: #b24528;
+}
+#invite-number[aria-invalid="true"] + #invite-help,
+#invite-error {
+  color: #a3331b;
+  font-weight: 650;
+}
+#invite-error {
+  background: #fff2ea;
+  border-radius: 12px;
+  padding: 10px 12px;
+  scroll-margin: 20px;
+}
+.invite-load {
+  background: transparent;
+  color: var(--deep);
+  padding: 6px 2px;
+  min-height: 44px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .guardian-actions {
   display: flex;
   justify-content: space-between;
