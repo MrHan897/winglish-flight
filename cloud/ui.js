@@ -1,4 +1,5 @@
 import { lib, endpoint } from "./library.js";
+import { mountInstallCard, keepsAway } from "./install.js";
 import {
   minimumLength,
   lengthError,
@@ -1453,6 +1454,8 @@ function render() {
         }[screen] || overview;
   }
   main.innerHTML = show();
+  if (window === window.top)
+    mountInstallCard(main, keepsAway({ signedIn: Boolean(s || token), screen }));
   phone?.finish();
   if (isDirect && parent()) {
     const label = main.querySelector("input[name=confirm]")?.parentElement;
@@ -1558,7 +1561,7 @@ const errors = {
     "시작 번호가 일치하지 않아요. 보호자 파일에서 다시 불러와 주세요. 다섯 번 틀리면 번호를 쓸 수 없어요.",
   credentials: "비밀번호를 확인해 주세요.",
   locked:
-    "비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 시도해 주세요. 아이의 학습은 계속할 수 있어요.",
+    "비밀번호를 여러 번 틀렸어요. 시간을 두고 다시 시도해 주세요. 틀릴수록 기다리는 시간이 길어져요. 이메일을 등록했다면 이메일로 새 비밀번호를 정할 수 있어요. 아이의 학습은 계속할 수 있어요.",
   weak: "시작 번호나 보호자 열쇠와 다른 비밀번호를 정해 주세요.",
   different: "현재 비밀번호와 다른 비밀번호를 정해 주세요.",
   clock: "기기 날짜와 시간을 자동으로 설정한 후 다시 시도해 주세요.",

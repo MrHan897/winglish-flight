@@ -7,10 +7,12 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'sha256-/1vEBruZNi+IZ+4MtWMz/UyXcH3UQVgwNlJ64juiuiA='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
+      content="default-src 'none'; script-src 'self' 'sha256-/1vEBruZNi+IZ+4MtWMz/UyXcH3UQVgwNlJ64juiuiA='; style-src 'self'; manifest-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src https://cxbzutimkcrgstyloqyh.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'"
     />
     <title>윙글리시 4-A 클라우드 · 우리 가족 영어 여행</title>
     <link rel="icon" href="static/app/mark.svg" />
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="apple-touch-icon" href="static/app/icon-180.png" />
     <script>// Every probe must receive its own reply. The nonce is temporary, never an
 // account credential, and is neither stored nor carried in the URL.
 window.verifyWinglishRoute = async function (simple = false) {
@@ -153,9 +155,9 @@ window.verifyWinglishRoute = async function (simple = false) {
     <link rel="stylesheet" href="static/app/site.css" />
     <link rel="stylesheet" href="static/app/flight.css" />
     <link rel="stylesheet" href="static/app/online.css" />
-    <link rel="stylesheet" href="style.css?v=16" />
+    <link rel="stylesheet" href="style.css?v=17" />
     <script src="static/app/model-audio.js" defer></script>
-    <script type="module" src="ui.js?v=16"></script>
+    <script type="module" src="ui.js?v=17"></script>
   </head>
   <body>
     <aside id="phone-boot" class="phone-boot" role="status" hidden>
