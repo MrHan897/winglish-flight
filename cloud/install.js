@@ -1,5 +1,5 @@
-// Home-screen card shown before login. An iOS home-screen app keeps its own storage,
-// so installing has to come before signing in or connecting.
+// Home-screen card shown before login. An iOS home-screen app keeps its own storage and mail
+// links open in Safari: a first sign-up finishes there, a child device installs before connecting.
 const KEY = "winglish-install-later";
 const title = "윙글리시를 홈 화면에 두세요";
 
@@ -23,7 +23,7 @@ export function installCard({ kind, prompt, later, member }) {
     `<button type="button" class="${css}" data-install="${name}">${label}</button>`;
   let body = "";
   if (kind === "ios")
-    body = "<p>① 공유 버튼 누르기<br>② ‘홈 화면에 추가’ 누르기</p><p>홈 화면에 생긴 아이콘에서 로그인·연결하세요.</p>";
+    body = "<p>① 공유 버튼 누르기<br>② ‘홈 화면에 추가’ 누르기</p><p>처음 등록하는 보호자는 첫 등록을 마친 뒤 추가하세요.<br>아이 기기는 먼저 추가한 뒤 아이콘에서 연결하세요.</p>";
   else if (kind === "inapp")
     body = `<p>Safari(아이폰) 또는 Chrome(안드로이드)에서 열어 주세요.</p>${button("주소 복사", "copy", "primary")}<p data-install-note role="status"></p>`;
   else if (prompt) body = button("앱 설치", "prompt", "primary");
