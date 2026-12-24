@@ -1003,3 +1003,17 @@ footer a {
 .install-card {
   margin-bottom: 16px;
 }
+.update-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #fff6d8;
+  color: #5a4a12;
+  font-weight: 700;
+}
+.update-bar button {
+  width: auto;
+  min-height: 40px;
+}
