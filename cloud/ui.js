@@ -1,5 +1,6 @@
 import { lib, endpoint } from "./library.js";
 import { mountInstallCard, keepsAway } from "./install.js";
+import { stopSpeaking } from "./speak.js";
 import {
   minimumLength,
   lengthError,
@@ -1219,7 +1220,7 @@ function mail() {
    s.cards
      .map((c) => {
        const [ko, en] = messages[c.from][c.item];
-       return `<article class="letter"><small>${c.from === "parent" ? "보호자" : "하늘"} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${ko}</article>`;
+       return `<article class="letter"><small>${c.from === "parent" ? "보호자" : "하늘"} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${ko}<div class="row"><button type="button" class="secondary" data-say="${esc(en)}">${icon("volume-2")} 듣고 따라 말하기</button><button type="button" class="secondary" data-say="${esc(en)}" data-rate="0.65">천천히</button></div><span role="status" class="audio-status"></span></article>`;
      })
      .join("") || "<p>가족에게 첫 인사를 보내 보세요.</p>",
  )}
@@ -1389,6 +1390,7 @@ function privacy() {
 
 function render() {
   stop();
+  if (screen !== "mail") stopSpeaking();
   const route = (name, t) =>
     btn(t, name, "tab" + (screen === name ? " here" : ""));
   const member = s?.configured && s.role !== "waiting";
