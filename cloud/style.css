@@ -1017,3 +1017,129 @@ footer a {
   width: auto;
   min-height: 40px;
 }
+.kid-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.kid-switch button {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 2px solid #cfcde8;
+  border-radius: 999px;
+  background: #fff;
+  color: #34377a;
+  font-weight: 700;
+}
+.kid-switch button[aria-pressed="true"] {
+  border-color: #4b3fd1;
+  background: #efedff;
+}
+.basic-front,
+.basic-play {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+  text-align: center;
+  justify-items: center;
+}
+.basic-front h1,
+.basic-play h1,
+.basic-front p,
+.basic-play p {
+  margin: 0;
+}
+.basic-play h1 {
+  font-size: 22px;
+}
+.basic-art {
+  font-size: 88px;
+  line-height: 1.15;
+}
+.basic-stars {
+  font-size: 26px;
+  font-weight: 800;
+}
+.basic-go {
+  width: min(100%, 320px);
+  min-height: 64px;
+  font-size: 20px;
+}
+.basic-listen {
+  min-height: 64px;
+  padding: 0 28px;
+  font-size: 20px;
+}
+.basic-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+.basic-choice {
+  min-height: 104px;
+  border: 3px solid #cfcde8;
+  border-radius: 20px;
+  background: #fff;
+  color: #23264a;
+  font-size: 52px;
+  line-height: 1.1;
+}
+.basic-choice:disabled {
+  opacity: 0.45;
+}
+.basic-choice.right {
+  opacity: 1;
+  border-color: #1f8a5b;
+  background: #e4f8ec;
+}
+.basic-choice.wrong {
+  opacity: 0.8;
+  border-style: dashed;
+}
+.basic-choice.speaking {
+  border-color: #4b3fd1;
+  background: #efedff;
+}
+.basic-meet {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  font-size: 30px;
+}
+.basic-letter {
+  font-size: 88px;
+  line-height: 1.1;
+}
+.basic-word {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.basic-word span {
+  display: flex;
+  gap: 4px;
+}
+.basic-word button {
+  min-width: 56px;
+  min-height: 80px;
+  border: 0;
+  border-bottom: 4px solid #cfcde8;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.basic-reply {
+  font-size: 20px;
+  font-weight: 700;
+}
+.basic-lost {
+  color: #a12626;
+  font-weight: 700;
+}

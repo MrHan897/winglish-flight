@@ -1,6 +1,8 @@
 import { lib, endpoint } from "./library.js";
 import { mountInstallCard, keepsAway } from "./install.js";
 import { stopSpeaking } from "./speak.js";
+import { asking, called, known, replay } from "./kids.js";
+import { mountBasic, leaveBasic, playing, STAGES } from "./basic-ui.js";
 import {
   minimumLength,
   lengthError,
@@ -118,9 +120,25 @@ let selected = null,
   review = false,
   finished = "",
   polling = false;
+// Which child the guardian is looking at. A child's own device ignores this on the server.
+const kidKey = space + ".kid.v1";
+let kid = read(kidKey, tab) === "2" ? 2 : 1;
+function setKid(n) {
+  kid = n === 2 ? 2 : 1;
+  put(kidKey, kid === 2 ? "2" : "", tab);
+}
 // An unavailable optional player must never prevent a guardian connection.
 const stop = window.attachModelAudio?.(document.body) || (() => {});
 const parent = () => s?.role === "parent";
+// A child who starts from the alphabet has a different front page.
+const basicOn = () => s?.basic?.on === true;
+const island = () => s?.role === "child" && basicOn();
+let accepted = 0;
+async function saveBasic(op, data) {
+  const before = accepted;
+  await send(op, data);
+  return accepted > before;
+}
 function warn(text = "") {
   const inline =
     main.querySelector("#invite-error") ||
@@ -931,6 +949,29 @@ function setup() {
     `<p>비행기 여행을 시작할 아이의 학년대를 선택하세요. 별명은 ‘하늘’로 표시해요.</p>${form("setup", select("grade", "학년대", bands, "3-4") + `<label class="choice"><input type="checkbox" name="consent" required>보호자로서 이 별명 프로필의 학습 기록과 가족 활동을 ${isDirect ? "이 기기에 보관하고 PeerJS를 이용해 아이 기기를 연결하는" : "서울 리전의 Supabase 서버에 보관하는"} 데 동의합니다.</label>${btn("저장 정보 확인", "privacy", "quiet")}`, "시작하기")}`,
   );
 }
+function addKid() {
+  return solo(
+    "둘째 아이 추가",
+    `<p>별명은 ‘바다’로 표시해요. 아이 기기를 연결하면 시작할 수 있어요.</p>${form("addKid", select("grade", "학년대", bands, "1-2") + '<label class="choice"><input type="checkbox" name="basic" checked>ABC부터 시작 (아직 영어 글자를 모르는 아이)</label><label class="choice"><input type="checkbox" name="consent" required>보호자로서 둘째 별명 프로필의 학습 기록과 가족 활동을 서울 리전의 Supabase 서버에 보관하는 데 동의합니다.</label>', "추가하기")}${btn("보호자 홈", "home", "quiet")}`,
+  );
+}
+const placedAt = () => (s.basic.placed ? STAGES[s.basic.level] + " 섬" : "출발할 섬 찾기 전");
+function basicSettings() {
+  if (isDirect) return "";
+  const stage = basicOn() && s.basic.placed;
+  return `<h2>기초 섬</h2><p>영어 글자를 아직 모르는 아이가 소리와 그림으로 배워요. 켜면 아이 화면이 기초 섬으로 바뀌고, 끄면 원래 미션으로 돌아와요. 기록은 남아요.</p>${form(
+    "basicSet",
+    `<label class="choice"><input type="checkbox" name="on" ${basicOn() ? "checked" : ""}>ABC부터 시작</label>${stage ? select("level", "지금 단계", STAGES, String(s.basic.level)) : basicOn() ? "<p>아이가 ‘출발할 섬 찾기’를 마치면 단계를 바꿀 수 있어요.</p>" : ""}`,
+    "기초 섬 저장",
+  )}${stage ? btn("출발할 섬 다시 찾기", "basicRedo", "quiet") : ""}`;
+}
+function basicRedo() {
+  if (!basicOn()) return settings();
+  return solo(
+    "출발할 섬을 다시 찾을까요?",
+    `<p>${called(s.child.nickname)}가 지금까지 익힌 글자와 낱말 기록을 지우고 처음부터 확인해요. 모은 별은 남아요. 되돌릴 수 없어요.</p>${act("네, 다시 찾을게요", "basicSet", "primary", { on: true, redo: true })}${btn("취소", "settings")}`,
+  );
+}
 function settings() {
   if (screen === "erase")
     return solo(
@@ -943,13 +984,16 @@ function settings() {
     );
   return solo(
     "학습 설정",
-    form(
-      "settings",
-      select("grade", "학년대", bands, s.child.grade_band) +
-        select("level", "시작 난이도", levels, s.child.level) +
-        "<p>진행 중인 수업은 그대로 두고 다음 수업부터 반영해요. 첫 수준 확인을 마치면 추천 난이도가 적용돼요.</p>",
-      "설정 저장",
-    ) +
+    (basicOn()
+      ? ""
+      : form(
+          "settings",
+          select("grade", "학년대", bands, s.child.grade_band) +
+            select("level", "시작 난이도", levels, s.child.level) +
+            "<p>진행 중인 수업은 그대로 두고 다음 수업부터 반영해요. 첫 수준 확인을 마치면 추천 난이도가 적용돼요.</p>",
+          "설정 저장",
+        )) +
+      basicSettings() +
       (isDirect
         ? ""
         : btn(
@@ -974,7 +1018,7 @@ function overview() {
   const hero = parent()
     ? lead(
         "보호자 · " + bands[s.child.grade_band],
-        "하늘이의<br>영어 여행",
+        `${called(s.child.nickname)}의<br>영어 여행`,
         s.linked
           ? isDirect
             ? "아이 기기와 연결되어 있어요."
@@ -1007,10 +1051,20 @@ function overview() {
         : s.question
           ? btn("미션 이어하기", "question", "primary")
           : btn("오늘 미션 시작", "start", "primary");
+  const nudges = `${parent() && !isDirect && s.kids?.length === 1 ? `<div class="mail-nudge"><p>아이가 한 명 더 있나요?</p>${btn("둘째 아이 추가", "addKid", "secondary")}</div>` : ""}
+ ${parent() && !isDirect && s.passwordSet && !s.recoveryEmail ? `<div class="mail-nudge"><p>비밀번호를 잊어도 이메일로 다시 정할 수 있어요.</p>${btn("복구 이메일 등록", "emailSettings", "secondary")}</div>` : ""}`;
+  if (parent() && basicOn())
+    return `<section class="family-welcome">${lead(
+      "보호자 · " + bands[s.child.grade_band],
+      `${called(s.child.nickname)}의<br>기초 섬`,
+      s.linked ? "보호자 화면을 꺼도<br>아이가 공부할 수 있어요." : "아이 기기를 연결해 보세요.",
+    )}
+ <div class="flightstrip panel"><div><b>${placedAt()}</b><p>별 ${s.basic.stars}개 · ${s.basic.last ? "마지막 놀이 " + s.basic.last.replaceAll("-", ".") : "아직 놀이 기록이 없어요"}</p></div>${task}</div>
+ <nav>${jump("가족 우체국", "mail", "3", "서로 영어로 마음을 전해요.")}${jump("학습 설정", "settings", "cards", "단계 바꾸기 · 기초 섬 끄기")}</nav></section>${nudges}`;
   return `<section class="family-welcome">${hero}
  <div class="flightstrip panel"><div><b>비행기 여행 ${o.completed} / 7</b><progress value="${o.completed}" max="7"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
  <nav>${jump("가족 우체국", "mail", "3", "서로 영어로 마음을 전해요.")}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>
- ${parent() && !isDirect && s.passwordSet && !s.recoveryEmail ? `<div class="mail-nudge"><p>비밀번호를 잊어도 이메일로 다시 정할 수 있어요.</p>${btn("복구 이메일 등록", "emailSettings", "secondary")}</div>` : ""}`;
+ ${nudges}`;
 }
 function diagnosis() {
   return solo(
@@ -1116,7 +1170,21 @@ const pct = (n, d) =>
   d < 2
     ? "기록이 쌓이는 중 · " + d + "회"
     : Math.round((n / d) * 100) + "% · " + n + "/" + d + "회";
+function basicGrowth() {
+  const { known: sure, again } = known(s.basic);
+  const kinds = { n: "글자 이름", s: "글자 소리", w: "들으면 아는 낱말", r: "읽는 낱말" };
+  const show = (groups, none) =>
+    Object.entries(kinds)
+      .filter(([kind]) => groups[kind].length)
+      .map(([kind, label]) => `<p><b>${label} ${groups[kind].length}개</b><br><span lang="en">${groups[kind].join(", ")}</span></p>`)
+      .join("") || `<p>${none}</p>`;
+  return `<h1>${called(s.child.nickname)}의 성장 기록</h1><div class="grid">
+ ${card("지금", line("단계", placedAt()) + line("모은 별", s.basic.stars + "개") + line("마지막 놀이", s.basic.last ? s.basic.last.replaceAll("-", ".") : "아직 없어요"))}
+ ${card("아는 것", show(sure, "같은 것을 두 번 맞히면 여기에 나와요."))}
+ ${card("다음에 다시 볼 것", show(again, "지금은 다시 볼 것이 없어요."))}</div>`;
+}
 function growth() {
+  if (basicOn()) return basicGrowth();
   const g = s.growth;
   const stat = (arr) =>
     arr
@@ -1150,7 +1218,7 @@ function growth() {
     <p>서울 날짜 기준 · 마지막으로 제출한 단계까지 저장해요.</p>
     </section>`
     : "";
-  return `<h1>하늘이의 성장 기록</h1>${timeline}<div class="grid">
+  return `<h1>${called(s.child.nickname)}의 성장 기록</h1>${timeline}<div class="grid">
  ${card("힌트 없이 떠올린 단어", `<strong class="english">${pct(g.recall_correct, g.recall_total)}</strong><p>단어와 문장 빈칸을 혼자 쓴 응답이에요. 출석과 말하기 횟수는 제외해요.</p>${btn("단어 보관함", "words")}`)}
  ${card("다음 복습", g.review_plan.map((w) => line(esc(w.word) + " · " + esc(w.reason), w.next_due)).join("") || "<p>수업을 마치면 다시 볼 단어가 나와요.</p>")}
  ${card("첫 진단과 이후 응답", g.comparison.map((r) => line(r.label, r.ready ? pct(r.baseline_correct, r.baseline_total) + " → " + pct(r.current_correct, r.current_total) : "기록이 쌓이는 중")).join(""))}
@@ -1220,12 +1288,11 @@ function mail() {
    s.cards
      .map((c) => {
        const [ko, en] = messages[c.from][c.item];
-       return `<article class="letter"><small>${c.from === "parent" ? "보호자" : "하늘"} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${ko}<div class="row"><button type="button" class="secondary" data-say="${esc(en)}">${icon("volume-2")} 듣고 따라 말하기</button><button type="button" class="secondary" data-say="${esc(en)}" data-rate="0.65">천천히</button></div><span role="status" class="audio-status"></span></article>`;
+       return `<article class="letter"><small>${c.from === "parent" ? "보호자" : s.child.nickname} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${ko}<div class="row"><button type="button" class="secondary" data-say="${esc(en)}">${icon("volume-2")} 듣고 따라 말하기</button><button type="button" class="secondary" data-say="${esc(en)}" data-rate="0.65">천천히</button></div><span role="status" class="audio-status"></span></article>`;
      })
      .join("") || "<p>가족에게 첫 인사를 보내 보세요.</p>",
  )}
- ${card("아이가 낸 퀴즈", ask)}
- ${card("보호자가 보낸 복습", reviewBox || "<p>평일에 배운 단어로 복습할 수 있어요.</p>")}</div>`;
+ ${basicOn() ? "" : card("아이가 낸 퀴즈", ask) + card("보호자가 보낸 복습", reviewBox || "<p>평일에 배운 단어로 복습할 수 있어요.</p>")}</div>`;
 }
 function team() {
   const t = s.team,
@@ -1272,7 +1339,7 @@ function team() {
 }
 function story() {
   if (parent())
-    return `<h1>여행 영어</h1><p>문장을 골라 하늘이에게 연습을 보내요.</p><div class="grid">${Object.entries(
+    return `<h1>여행 영어</h1><p>문장을 골라 ${called(s.child.nickname)}에게 연습을 보내요.</p><div class="grid">${Object.entries(
       lib.scenes,
     )
       .map(([id, scene]) =>
@@ -1361,6 +1428,7 @@ function sources() {
     "음성 출처",
     `<p>실제 녹음과 합성한 모델 발음을 구분해요. 마이크를 켜지 않고 녹음을 두 번 들을 수 있어요.</p>${audio("window")}
  <h2>단어와 인사</h2><p>Wikimedia Commons 녹음의 음량과 여백을 조절하고, 짧은 단어를 천천히 두 번 담았어요. 수정본에도 원본과 같은 이용 조건을 적용합니다.</p>${c.recording_groups.map((g) => `<div><b>${esc(g.author)} · ${link(g.license_url, g.license)}</b><p>${sourceFiles(g.files)}</p></div>`).join("")}
+ <h2>기초 섬 글자</h2><p>글자 이름은 Wikimedia Commons 녹음을 mp3로 바꾼 것이에요. Twocs · Dvortygirl · Logictheo · Neskaya ${link("https://creativecommons.org/licenses/by-sa/3.0/", "CC BY-SA 3.0")} (바꾼 파일도 같은 조건), Xnux · Geoff Sebastian 퍼블릭 도메인. 글자 소리는 ${link("https://github.com/purplecomputerorg/openlettersounds", "openlettersounds")}의 합성 음성이에요 (CC0). ${link("https://github.com/MrHan897/winglish-flight/blob/gh-pages/cloud/static/audio/basic/CREDITS.md", "파일별 출처")}</p>
  <h2>문장 원본 MP3</h2><p>${link("https://www.manythings.org/tatoeba/", "48kbps MP3 Files of English Sentences from Tatoeba.org")} by Charles Kelly · ${link("https://creativecommons.org/licenses/by-nc-nd/3.0/", "CC BY-NC-ND 3.0")} · Tatoeba Project 문장 ${link("https://creativecommons.org/licenses/by/2.0/fr/", "CC BY 2.0 FR")}</p>
  <p>${sourceFiles(c.sentence_sources)}</p><p>${link("https://tatoeba.org/en/user/profile/rul", "rul (AKA Them)")} · ${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")} · ToxicFriu 문장 CC BY 2.0 FR</p><p>${sourceFiles(c.rul_sources)}</p><a href="licenses/Pronunciation-recordings.txt">녹음 전체 출처</a>${btn("홈으로", "home")}`,
   );
@@ -1369,7 +1437,7 @@ function privacy() {
   if (isDirect)
     return solo(
       "개인정보 안내",
-      `<p>보호자 한 명과 별명 ‘하늘’로 이용하는 가족용 4-A입니다. 실제 이름, 학교, 이메일이나 연락처는 입력하지 마세요. 자유 채팅과 마이크를 사용하지 않아요.</p>
+      `<p>보호자 한 명과 별명 ‘하늘’·‘바다’로 이용하는 가족용 4-A입니다. 실제 이름, 학교, 이메일이나 연락처는 입력하지 마세요. 자유 채팅과 마이크를 사용하지 않아요.</p>
  <h2>보호자 기기에 보관해요</h2><p>비밀번호 확인값, 연결 정보, 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 채점 결과, 힌트와 복습 일정을 이 브라우저에 저장해요. 입력 중인 답은 아이 기기의 탭에 임시 보관하고 제출하면 보호자 기기에서 채점해요. 답안 원문은 기록하지 않아요.</p>
  <p>기기 저장소 자체는 암호화되지 않아요. 기기 잠금을 사용하고 다른 사람과 브라우저를 공유하지 마세요. 브라우저 데이터를 지우면 학습 기록과 연결 정보가 사라지고 복구할 수 없어요.</p>
  <h2>두 기기 연결</h2><p>GitHub Pages가 앱과 음원을 제공해요. GitHub는 IP 주소를 기록할 수 있어요. 번호를 만들거나 연결하면 PeerJS Cloud와 Google STUN이 접속 IP 및 연결 정보를 처리할 수 있어요. 가족끼리만 번호를 주고받고 두 화면의 그림을 확인해 주세요.</p>
@@ -1380,7 +1448,7 @@ function privacy() {
 
   return solo(
     "개인정보 안내",
-    `<p>한 가족이 별명 ‘하늘’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치, 목소리는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
+    `<p>한 가족이 별명 ‘하늘’·‘바다’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치, 목소리는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
  <h2>사이트와 학습 기록</h2><p>GitHub Pages는 웹 화면과 음원 파일을 제공합니다. GitHub는 방문자의 IP를 기록할 수 있어요. 가족 기기 연결과 응답은 서울 지역 Supabase 프로젝트에서 처리해요. 서비스 운영을 위해 접속 정보가 처리될 수 있어요.</p>
  <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비상 복구와 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요.</p><h2>복구 이메일 · 선택 사항</h2><p>주소를 등록하면 Supabase Auth가 보호자 이메일로 본인 확인 메일을 보내요. 앱 서버는 인증 계정 번호, 주소 확인값과 일부 가린 주소를 관리하고 아이에게는 보내지 않아요. 학습 설정에서 해제하거나 가족 기록을 지우면 연결된 인증 계정 삭제도 요청해요. 인증을 끝내지 않은 주소는 관리자가 Supabase Auth에서 별도로 삭제할 수 있어요.</p><h2>학습 정보</h2><p> 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요.</p>
  <h2>연결과 삭제</h2><p>자동 로그인을 선택한 보호자와 연결한 아이 기기는 한 대씩 유지해요. 브라우저에 기기 확인용 키와 로그인 정보를 저장해요. 자동 로그인을 끄면 보호자는 현재 탭에서 최대 12시간 동안만 사용할 수 있어요. 보호자 시작 번호는 첫 등록에만, 아이 연결 번호는 5분 안에 한 번만 쓸 수 있어요. 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 20개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요. 보호자가 로그아웃해도 연결된 아이 기기는 계속 이용할 수 있어요.</p>
@@ -1388,14 +1456,17 @@ function privacy() {
   );
 }
 
+const basicPlace = () => '<div id="basic-island"></div>';
 function render() {
   stop();
-  if (screen !== "mail") stopSpeaking();
+  if (screen !== "mail" && !playing()) stopSpeaking();
   const route = (name, t) =>
     btn(t, name, "tab" + (screen === name ? " here" : ""));
   const member = s?.configured && s.role !== "waiting";
-  const nav = member
-    ? `<nav>${route("home", parent() ? "보호자 홈" : "오늘의 미션")}${parent() ? route("pair", "연결 관리") + route("growth", "성장 기록") : route("words", "단어 보관함") + route("exams", "주말 시험")}${route("mail", "가족 우체국")}${route("team", "함께 말하기")}</nav>`
+  const nav = island()
+    ? `<nav>${btn("오늘 놀이", "home", "tab" + (screen === "mail" ? "" : " here"))}${route("mail", "가족 우체국")}</nav>`
+    : member
+    ? `<nav>${route("home", parent() ? "보호자 홈" : "오늘의 미션")}${parent() ? route("pair", "연결 관리") + route("growth", "성장 기록") : route("words", "단어 보관함") + route("exams", "주말 시험")}${route("mail", "가족 우체국")}${basicOn() ? "" : route("team", "함께 말하기")}</nav>`
     : "";
   topbar.innerHTML = `<div><button class="brand" data-go="home"><span class="toy toy-logo"></span>윙글리시</button><span class="edition">${isDirect ? "4-A" : "4-A 클라우드"}</span>${nav}${s ? btn(parent() ? "로그아웃" : "연결 종료", "leave", "quiet") : '<span class="badge">가족 영어</span>'}</div>`;
   const common = { privacy, sources };
@@ -1430,19 +1501,21 @@ function render() {
     if (!s) show = guest;
     else if (s.role === "waiting") show = pair;
     else if (!s.configured) show = setup;
+    else if (island()) show = screen === "mail" ? mail : basicPlace;
     else
       show =
         {
-          words,
-          team,
           mail,
-          story,
+          // These need reading and writing, so a child on the basic island has none of them.
+          ...(basicOn() ? {} : { words, team, story }),
           ...(parent()
             ? {
                 growth,
+                addKid,
                 pair,
                 revoke: pair,
                 settings,
+                basicRedo: isDirect ? settings : basicRedo,
                 erase: settings,
                 ...(!isDirect
                   ? {
@@ -1455,8 +1528,20 @@ function render() {
             : { diagnosis, question, finish, interest, exams }),
         }[screen] || overview;
   }
-  main.innerHTML = show();
-  if (window === window.top)
+  const switcher =
+    member && parent() && s.kids?.length === 2
+      ? `<div class="kid-switch" role="group" aria-label="아이 고르기">${s.kids
+          .map(
+            (c) =>
+              `<button type="button" data-go="kid-${c.kid}" aria-pressed="${c.kid === s.kid}">${c.nickname} · ${bands[c.grade_band]}</button>`,
+          )
+          .join("")}</div>`
+      : "";
+  main.innerHTML = switcher + show();
+  const place = main.querySelector("#basic-island");
+  if (place) mountBasic(place, s, saveBasic);
+  else leaveBasic();
+  if (window === window.top && !playing())
     mountInstallCard(main, keepsAway({ signedIn: Boolean(s || token), screen }));
   phone?.finish();
   if (isDirect && parent()) {
@@ -1527,6 +1612,7 @@ function clear() {
   finished = "";
   storyReply = "";
   selected = null;
+  setKid(1);
   put(todayKey, "");
   put(tempKey, "", tab);
   put(draftKey, "", tab);
@@ -1576,6 +1662,8 @@ const errors = {
 };
 async function api(input) {
   if (isDirect) return directMode.direct(input);
+  const { kid: picked, ...rest } = input;
+  input = asking({ kid: picked }, s, kid) === 2 ? { ...rest, kid: 2 } : rest;
   try {
     if (input.op === "join" || input.op === "login") {
       const storage =
@@ -1642,6 +1730,13 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
   try {
     result = await api({ token, version: s?.version, ...data, op });
     if (silent && (busy || stamp !== token || old !== s)) return;
+    // The remembered second child is gone: fall back to the first one.
+    if (result.error === "invalid" && ["read", "login"].includes(op) && asking(data, s, kid) === 2) {
+      setKid(1);
+      busy = polling = false;
+      return await send(op, { ...data, kid: 1 }, silent, firstGrade);
+    }
+    if (result.role === "parent" && result.kid) setKid(result.kid);
     if (result.error) {
       const form = main.querySelector(`form[data-op="${op}"]`);
       const fields = form?.elements;
@@ -1693,7 +1788,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
         const fresh = await api({ token, op: "read" });
         if (fresh.role) {
           s = fresh;
-          if (op === "card" && !silent && !data.rebased) {
+          if (!silent && !data.rebased && replay(op, old, fresh)) {
             busy = false;
             return await send(op, { ...data, rebased: true });
           }
@@ -1767,6 +1862,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
     if (result.code) code = result.code;
     if (!result.until || result.pictures) code = "";
     s = result;
+    if (!silent) accepted++;
     // A single submit after the email callback. Keep the grade and the
     // guardian's consent out of the login payload. Re-read the signed session
     // before creating a child profile; never replay a password or email.
@@ -1870,6 +1966,8 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
         old?.until === s.until
       )
         return;
+      // News for the family must not interrupt a question.
+      if (playing() && island() && old?.basic?.placed === s.basic.placed) return;
       if (old?.role !== s.role) return nav("home");
       if (old?.today !== s.today) return nav("home");
       if (
@@ -1899,6 +1997,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
     if (op === "story") selected = null;
     const dest = {
       setup: "home",
+      addKid: "home",
       login: "home",
       join: "home",
       invite: "pair",
@@ -1911,6 +2010,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       hint: "question",
       quiz: "mail",
       settings: "home",
+      basicSet: "home",
       changePassword: "settings",
       bindEmail: "emailConfirm",
       removeEmail: "settings",
@@ -1977,6 +2077,17 @@ document.addEventListener("click", (e) => {
   if (go === "recheckPhone") return recheckPhone(button);
   if (go === "connect") return inspectRegistration(false, true);
   if (go === "firstMail") return inspectRegistration(true);
+  if (go === "kid-1" || go === "kid-2") {
+    const next = Number(go.slice(4));
+    if (next === s.kid) return;
+    // The screen changes only once the server has answered for the other child.
+    return send("read", { kid: next }).then(() => {
+      if (s?.kid !== next) return;
+      code = finished = storyReply = "";
+      selected = null;
+      nav("home");
+    });
+  }
   if (go === "refresh") return send("read");
   if (go === "newPair") return send("invite");
   if (go === "start") {
@@ -2115,7 +2226,14 @@ document.addEventListener("submit", (e) => {
     delete data.repeat;
   }
   if (op === "erase") data.confirm = data.confirm.trim();
-  if (op === "setup") data.consent = fd.has("consent");
+  if (op === "setup" || op === "addKid") data.consent = fd.has("consent");
+  if (op === "addKid") data.basic = fd.has("basic");
+  if (op === "basicSet") {
+    data.on = fd.has("on");
+    // Unchanged on this form means leave it: the child may have moved up since it was opened.
+    if (!fields.level || fields.level.selectedOptions[0].defaultSelected) delete data.level;
+    else data.level = Number(data.level);
+  }
   if (op === "join") data.code = data.code.replace(/\s+/g, "");
   if (op === "assign") {
     data.words = fd.getAll("words");
