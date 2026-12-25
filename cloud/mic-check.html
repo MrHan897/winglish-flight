@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
+    />
+    <title>마이크 확인</title>
+    <link rel="apple-touch-icon" href="static/app/icon-180.png" />
+    <link rel="stylesheet" href="static/app/site.css" />
+    <link rel="stylesheet" href="static/app/flight.css" />
+    <link rel="stylesheet" href="static/app/online.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="mic-check.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>마이크 확인</h1>
+      <p>목소리는 이 기기 안에서만 쓰고 어디에도 보내지 않아요. 화면을 닫으면 사라져요.</p>
+      <p id="where"></p>
+      <ol>
+        <li>[말하기]를 누르고 3초쯤 <b>가만히</b> 있다가 [끝내기]</li>
+        <li>다시 누르고 <b>작게 속삭이기</b></li>
+        <li>다시 누르고 <b>보통 목소리</b>로 I'm hungry!</li>
+        <li>[내 소리 듣기], [영어 읽어주기]를 차례로 눌러 크기가 괜찮은지 듣기</li>
+      </ol>
+      <p class="row">
+        <button id="talk" class="primary">말하기</button>
+        <button id="mine" class="primary">내 소리 듣기</button>
+        <button id="english" class="primary">영어 읽어주기</button>
+      </p>
+      <p id="status" role="status"></p>
+      <h2>결과</h2>
+      <p>이 화면을 캡처해서 보내 주세요.</p>
+      <ol id="results"></ol>
+      <noscript>브라우저에서 자바스크립트를 켜 주세요.</noscript>
+    </main>
+  </body>
+</html>
