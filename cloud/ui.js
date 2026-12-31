@@ -2,13 +2,25 @@ import { lib, endpoint } from "./library.js";
 import { mountInstallCard, keepsAway } from "./install.js";
 import { stopSpeaking } from "./speak.js";
 import { asking, called, known, replay } from "./kids.js";
+import {
+  closeRecorder,
+  faces,
+  forgetVoice,
+  openRecorder,
+  pickList,
+  playVoice,
+  recording,
+  topSaid,
+  wording,
+} from "./letters.js";
+import { canRecord } from "./voice.js";
 import { mountBasic, leaveBasic, playing, STAGES } from "./basic-ui.js";
 import {
   minimumLength,
   lengthError,
   newPasswordError,
 } from "./password-policy.js";
-import { levels, bands, icons, messages, moods, topics } from "./shared.js";
+import { levels, bands, icons, messages, moods, replies, situations, topics } from "./shared.js?v=22";
 const isDirect = endpoint === "peer";
 let directMode;
 const phone = isDirect ? null : window.winglishPhone;
@@ -134,7 +146,19 @@ const parent = () => s?.role === "parent";
 const basicOn = () => s?.basic?.on === true;
 const island = () => s?.role === "child" && basicOn();
 let accepted = 0;
-async function saveBasic(op, data) {
+// The sentence being written in the post office.
+let about = "칭찬",
+  chosen = null,
+  allSentences = false,
+  letterId = "",
+  // News came while a child was recording. Show it once the box is closed.
+  late = false,
+  dropping = "";
+const voiceOn = () => s?.role === "child" && s.voice?.on === true && canRecord();
+// A place for the recorder and the button that opens it.
+const recordButton = (label, sentence, op = "", item = "") =>
+  `<div data-recorder></div><button type="button" class="secondary" data-go="record" data-record="${esc(JSON.stringify({ sentence, op, item }))}">${icon("mic")} ${label}</button>`;
+async function save(op, data) {
   const before = accepted;
   await send(op, data);
   return accepted > before;
@@ -965,6 +989,26 @@ function basicSettings() {
     "기초 섬 저장",
   )}${stage ? btn("출발할 섬 다시 찾기", "basicRedo", "quiet") : ""}`;
 }
+// Off until the guardian has read what is kept, where and for how long.
+function voiceSettings() {
+  if (isDirect || !s.voice) return "";
+  return `<h2>목소리 편지</h2>${
+    s.voice.on
+      ? `<p>켜져 있어요. ${called(s.child.nickname)}가 듣고 고른 목소리만 가족 우체국으로 와요.</p>${btn("목소리 편지 끄기", "voiceOff", "quiet")}`
+      : form(
+          "voiceSet",
+          `<p>아이가 영어로 말하고, 자기 소리를 들어 본 뒤 보내기를 눌러요. 발음 점수는 매기지 않아요.</p><label class="choice"><input type="checkbox" name="consent" required>${called(s.child.nickname)}가 보낸 목소리를 서울 서버에 7일 동안 보관하는 데 동의해요. 언제든 지우거나 끌 수 있어요.</label>`,
+          "목소리 편지 켜기",
+        )
+  }`;
+}
+function voiceOff() {
+  if (!s.voice?.on) return settings();
+  return solo(
+    "목소리 편지를 끌까요?",
+    `<p>${called(s.child.nickname)}가 보낸 목소리를 모두 지워요. 되돌릴 수 없어요. 편지 글은 남아요.</p>${act("끄고 모두 지우기", "voiceSet", "primary", { on: false })}${btn("취소", "settings")}`,
+  );
+}
 function basicRedo() {
   if (!basicOn()) return settings();
   return solo(
@@ -994,6 +1038,7 @@ function settings() {
           "설정 저장",
         )) +
       basicSettings() +
+      voiceSettings() +
       (isDirect
         ? ""
         : btn(
@@ -1134,7 +1179,7 @@ function question() {
  ${q.english ? `<strong class="english" lang="en">${esc(q.english)}</strong>` : ""}${q.translation ? `<p>${esc(q.translation)}</p>` : ""}
  ${audio(lib.tracks[q.track])}${q.tip ? `<p>${esc(q.tip)}</p>` : ""}${q.example ? `<p lang="en">${esc(q.example)}</p>` : ""}
  ${q.extension ? `<strong lang="en">${esc(q.extension)}</strong><p>${esc(q.extension_ko)} ${esc(q.challenge)}</p>` : ""}
- ${q.hint ? `<p class="feedback">${esc(q.hint)}</p>` : ""}${answer}${btn("나중에 이어하기", "home", "quiet")}</section></section>`;
+ ${q.hint ? `<p class="feedback">${esc(q.hint)}</p>` : ""}${q.kind === "speak" && !q.feedback && voiceOn() ? recordButton("말해서 보내기", [q.translation || "", q.english], "sayAloud") : ""}${answer}${btn("나중에 이어하기", "home", "quiet")}</section></section>`;
 }
 function finish() {
   const diag = finished === "diagnosis";
@@ -1170,6 +1215,20 @@ const pct = (n, d) =>
   d < 2
     ? "기록이 쌓이는 중 · " + d + "회"
     : Math.round((n / d) * 100) + "% · " + n + "/" + d + "회";
+function talkCard() {
+  if (!s.said) return "";
+  const list = (role, name) => {
+    const top = topSaid(s.said, role);
+    return top.length
+      ? `<h3>${name}</h3>${top.map(([key, n]) => line(messages[role][key][0], n + "번")).join("")}`
+      : "";
+  };
+  return card(
+    "자주 쓴 말",
+    (list("child", s.child.nickname) + list("parent", "보호자") || "<p>가족 우체국에서 편지를 보내면 여기에 나와요.</p>") +
+      (s.spoke ? line("목소리 편지", s.spoke + "번") : ""),
+  );
+}
 function basicGrowth() {
   const { known: sure, again } = known(s.basic);
   const kinds = { n: "글자 이름", s: "글자 소리", w: "들으면 아는 낱말", r: "읽는 낱말" };
@@ -1181,7 +1240,7 @@ function basicGrowth() {
   return `<h1>${called(s.child.nickname)}의 성장 기록</h1><div class="grid">
  ${card("지금", line("단계", placedAt()) + line("모은 별", s.basic.stars + "개") + line("마지막 놀이", s.basic.last ? s.basic.last.replaceAll("-", ".") : "아직 없어요"))}
  ${card("아는 것", show(sure, "같은 것을 두 번 맞히면 여기에 나와요."))}
- ${card("다음에 다시 볼 것", show(again, "지금은 다시 볼 것이 없어요."))}</div>`;
+ ${card("다음에 다시 볼 것", show(again, "지금은 다시 볼 것이 없어요."))}${talkCard()}</div>`;
 }
 function growth() {
   if (basicOn()) return basicGrowth();
@@ -1228,10 +1287,18 @@ function growth() {
      .map(([id, [a, b, c, d]]) => line(rows[id], pct(a, b) + " → " + pct(c, d)))
      .join(""),
  )}
- ${card("주간 회상", stat(g.weeks))}${card("월간 회상", stat(g.months))}</div>`;
+ ${card("주간 회상", stat(g.weeks))}${card("월간 회상", stat(g.months))}${talkCard()}</div>`;
 }
 function mail() {
   const labels = messages[s.role];
+  const { first, more } = pickList(about, s.role, basicOn());
+  const listed = allSentences || more.includes(chosen) ? [...first, ...more] : first;
+  const say = (en) =>
+    `<button type="button" class="secondary" data-say="${esc(en)}">${icon("volume-2")} 듣고 따라 말하기</button><button type="button" class="secondary" data-say="${esc(en)}" data-rate="0.65">천천히</button>`;
+  const composer = () => {
+    const [ko, en] = labels[chosen];
+    return `<article class="letter" id="chosen" tabindex="-1"><strong lang="en">${esc(en)}</strong><span>${ko}</span><div class="row">${say(en)}</div><span role="status" class="audio-status"></span>${voiceOn() ? recordButton("목소리로 보내기", [ko, en], "card", chosen) : ""}${act(voiceOn() ? "그냥 보내기" : "보내기", "card", "primary", { item: chosen, id: letterId })}</article>`;
+  };
   const q = s.challenge;
   const ask = q
     ? `<p>${lib.words[q.word]} · 영어로 뭘까요?</p>${q.result ? line(q.word, q.result === "correct" ? "맞혔어요!" : "다시 연습해요") : parent() && !s.weekend ? form("reply", '<input aria-label="영어 단어" name="value" required autocomplete="off" maxlength="40">', "답장하기") : "보호자 답장 기다리는 중"}`
@@ -1279,16 +1346,34 @@ function mail() {
   return `<h1>가족 우체국</h1><div class="grid">
  ${card(
    "마음 보내기",
-   `<div class="row">${Object.entries(labels)
-     .map(([item, [t]]) => act(t, "card", "secondary", { item }))
-     .join("")}</div>`,
+   `<div class="row situations" role="group" aria-label="상황 고르기">${Object.keys(situations)
+     .map(
+       (name) =>
+         `<button type="button" data-go="about-${name}" aria-pressed="${name === about}"><span aria-hidden="true">${faces[name]}</span>${name}</button>`,
+     )
+     .join("")}</div>
+ <div class="row" id="sentences" tabindex="-1" role="group" aria-label="${about} 문장">${listed
+     .map(
+       (key) =>
+         `<button type="button" class="secondary" data-go="choose-${key}" aria-pressed="${key === chosen}">${labels[key][0]}</button>`,
+     )
+     .join("")}${listed.length < first.length + more.length ? btn("더 보기", "allSentences", "quiet") : ""}</div>${chosen && listed.includes(chosen) ? composer() : ""}`,
  )}
  ${card(
    "주고받은 편지",
-   s.cards
+   (s.letters ?? s.cards)
      .map((c) => {
-       const [ko, en] = messages[c.from][c.item];
-       return `<article class="letter"><small>${c.from === "parent" ? "보호자" : s.child.nickname} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${ko}<div class="row"><button type="button" class="secondary" data-say="${esc(en)}">${icon("volume-2")} 듣고 따라 말하기</button><button type="button" class="secondary" data-say="${esc(en)}" data-rate="0.65">천천히</button></div><span role="status" class="audio-status"></span></article>`;
+       if (!wording(c)) return "";
+       const [ko, en] = wording(c);
+       const fromMe = c.from === s.role;
+       const answers = fromMe ? [] : replies(c.item, c.from);
+       const voice =
+         c.voice === true
+           ? `<div class="row"><button type="button" class="primary" data-go="hear-${esc(c.id)}">${icon("play")} ${fromMe ? "내" : called(s.child.nickname) + "의"} 목소리 듣기</button>${parent() && dropping !== c.id ? btn("지우기", "drop-" + esc(c.id), "quiet") : ""}</div>${parent() && dropping === c.id ? `<p>이 목소리를 지울까요? 되돌릴 수 없어요. 편지 글은 남아요.</p><div class="row">${act("네, 지워요", "dropVoice", "secondary", { id: c.id })}${btn("그대로 두기", "drop-", "quiet")}</div>` : ""}`
+           : c.voice
+             ? "<small>목소리는 7일이 지나 들을 수 없어요.</small>"
+             : "";
+       return `<article class="letter" data-letter="${esc(c.id)}"><small>${c.from === "parent" ? "보호자" : s.child.nickname} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${esc(ko)}${voice}<div class="row">${say(en)}</div><span role="status" class="audio-status"></span>${!fromMe && voiceOn() ? recordButton("말하고 내 소리 듣기", [ko, en]) : ""}${answers.length ? `<div class="row" role="group" aria-label="답하기"><b>답하기</b>${answers.map((key) => btn(labels[key][0], "choose-" + key)).join("")}${parent() ? btn("다른 말 고르기", "about-" + about, "quiet") : ""}</div>` : ""}</article>`;
      })
      .join("") || "<p>가족에게 첫 인사를 보내 보세요.</p>",
  )}
@@ -1433,6 +1518,8 @@ function sources() {
  <p>${sourceFiles(c.sentence_sources)}</p><p>${link("https://tatoeba.org/en/user/profile/rul", "rul (AKA Them)")} · ${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")} · ToxicFriu 문장 CC BY 2.0 FR</p><p>${sourceFiles(c.rul_sources)}</p><a href="licenses/Pronunciation-recordings.txt">녹음 전체 출처</a>${btn("홈으로", "home")}`,
   );
 }
+const privacyVoice = `<h2>목소리 편지 · 선택 사항</h2><p>보호자가 켠 아이만 쓸 수 있고 처음에는 꺼져 있어요. 아이가 말하기를 누를 때만 마이크를 켜고, 끝나면 바로 꺼요. 보내지 않은 녹음은 기기 밖으로 나가지 않아요. 아이가 보내기를 누른 목소리만 서울 지역 서버에 보관하고, 보호자와 그 아이만 들을 수 있어요. 발음 점수를 매기거나 음성 분석 회사에 보내지 않아요.</p>
+ <p>목소리는 7일이 지나면 들을 수 없고 서버에서 지워요. 아이마다 최근 20개까지만 두어요. 보호자는 하나씩 지울 수 있고, 기능을 끄면 그 아이의 목소리를 모두 지워요. 가족 기록을 삭제하면 목소리도 함께 지워요. 가족이 1주일 넘게 앱을 쓰지 않으면 서버가 쉴 수 있어요. 그동안에는 지우는 일도 멈추고, 서버가 다시 켜진 뒤에 지워요. 이름, 학교, 주소는 말하지 않도록 도와주세요.</p>`;
 function privacy() {
   if (isDirect)
     return solo(
@@ -1448,10 +1535,11 @@ function privacy() {
 
   return solo(
     "개인정보 안내",
-    `<p>한 가족이 별명 ‘하늘’·‘바다’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치, 목소리는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
+    `<p>한 가족이 별명 ‘하늘’·‘바다’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
  <h2>사이트와 학습 기록</h2><p>GitHub Pages는 웹 화면과 음원 파일을 제공합니다. GitHub는 방문자의 IP를 기록할 수 있어요. 가족 기기 연결과 응답은 서울 지역 Supabase 프로젝트에서 처리해요. 서비스 운영을 위해 접속 정보가 처리될 수 있어요.</p>
- <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비상 복구와 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요.</p><h2>복구 이메일 · 선택 사항</h2><p>주소를 등록하면 Supabase Auth가 보호자 이메일로 본인 확인 메일을 보내요. 앱 서버는 인증 계정 번호, 주소 확인값과 일부 가린 주소를 관리하고 아이에게는 보내지 않아요. 학습 설정에서 해제하거나 가족 기록을 지우면 연결된 인증 계정 삭제도 요청해요. 인증을 끝내지 않은 주소는 관리자가 Supabase Auth에서 별도로 삭제할 수 있어요.</p><h2>학습 정보</h2><p> 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요.</p>
- <h2>연결과 삭제</h2><p>자동 로그인을 선택한 보호자와 연결한 아이 기기는 한 대씩 유지해요. 브라우저에 기기 확인용 키와 로그인 정보를 저장해요. 자동 로그인을 끄면 보호자는 현재 탭에서 최대 12시간 동안만 사용할 수 있어요. 보호자 시작 번호는 첫 등록에만, 아이 연결 번호는 5분 안에 한 번만 쓸 수 있어요. 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 20개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요. 보호자가 로그아웃해도 연결된 아이 기기는 계속 이용할 수 있어요.</p>
+ <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비상 복구와 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요.</p><h2>복구 이메일 · 선택 사항</h2><p>주소를 등록하면 Supabase Auth가 보호자 이메일로 본인 확인 메일을 보내요. 앱 서버는 인증 계정 번호, 주소 확인값과 일부 가린 주소를 관리하고 아이에게는 보내지 않아요. 학습 설정에서 해제하거나 가족 기록을 지우면 연결된 인증 계정 삭제도 요청해요. 인증을 끝내지 않은 주소는 관리자가 Supabase Auth에서 별도로 삭제할 수 있어요.</p><h2>학습 정보</h2><p> 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요. 가족 우체국에서 고른 문장의 횟수도 세어 성장 기록에 보여 줘요.</p>
+ ${privacyVoice}
+ <h2>연결과 삭제</h2><p>자동 로그인을 선택한 보호자와 연결한 아이 기기는 한 대씩 유지해요. 브라우저에 기기 확인용 키와 로그인 정보를 저장해요. 자동 로그인을 끄면 보호자는 현재 탭에서 최대 12시간 동안만 사용할 수 있어요. 보호자 시작 번호는 첫 등록에만, 아이 연결 번호는 5분 안에 한 번만 쓸 수 있어요. 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 40개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요. 보호자가 로그아웃해도 연결된 아이 기기는 계속 이용할 수 있어요.</p>
  <p>보호자는 연결 관리에서 아이 기기를 끊고, 학습 설정에서 학습 기록과 연결을 모두 삭제할 수 있어요. 다시 시작할 때 쓰는 보호자 열쇠는 프로젝트의 Vault에 유지해요. 기존 기기와 PC판의 데이터는 자동으로 옮기지 않아요.</p>${btn("홈으로", "home")}`,
   );
 }
@@ -1459,6 +1547,12 @@ function privacy() {
 const basicPlace = () => '<div id="basic-island"></div>';
 function render() {
   stop();
+  late = false;
+  closeRecorder();
+  if (screen !== "mail") {
+    forgetVoice();
+    dropping = "";
+  }
   if (screen !== "mail" && !playing()) stopSpeaking();
   const route = (name, t) =>
     btn(t, name, "tab" + (screen === name ? " here" : ""));
@@ -1516,6 +1610,7 @@ function render() {
                 revoke: pair,
                 settings,
                 basicRedo: isDirect ? settings : basicRedo,
+                voiceOff: isDirect ? settings : voiceOff,
                 erase: settings,
                 ...(!isDirect
                   ? {
@@ -1539,7 +1634,7 @@ function render() {
       : "";
   main.innerHTML = switcher + show();
   const place = main.querySelector("#basic-island");
-  if (place) mountBasic(place, s, saveBasic);
+  if (place) mountBasic(place, s, save);
   else leaveBasic();
   if (window === window.top && !playing())
     mountInstallCard(main, keepsAway({ signedIn: Boolean(s || token), screen }));
@@ -1685,11 +1780,13 @@ async function api(input) {
   } catch {
     return { error: "device" };
   }
+  // Recordings are large, so they go to their own address and may take longer.
+  const url = endpoint + (input.voice ? "/voice" : "");
   const controller = new AbortController(),
-    timer = setTimeout(() => controller.abort(), 15000);
+    timer = setTimeout(() => controller.abort(), input.voice || input.op === "hear" ? 30000 : 15000);
   try {
     const response = await fetch(
-      cloudHost ? endpoint + "?forceFunctionRegion=ap-northeast-2" : endpoint,
+      cloudHost ? url + "?forceFunctionRegion=ap-northeast-2" : url,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -1792,7 +1889,9 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
             busy = false;
             return await send(op, { ...data, rebased: true });
           }
-          render();
+          // Keep a recording that can still be sent.
+          if (recording() && replay(op, old, fresh)) late = true;
+          else render();
         }
       } else if (!s && token) {
         main.innerHTML = solo(
@@ -1968,6 +2067,10 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
         return;
       // News for the family must not interrupt a question.
       if (playing() && island() && old?.basic?.placed === s.basic.placed) return;
+      if (recording() && old?.role === s.role && old?.today === s.today) {
+        late = true;
+        return;
+      }
       if (old?.role !== s.role) return nav("home");
       if (old?.today !== s.today) return nav("home");
       if (
@@ -1995,6 +2098,9 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       selected = null;
     }
     if (op === "story") selected = null;
+    if (op === "card") chosen = null;
+    if (["voiceSet", "dropVoice"].includes(op)) forgetVoice();
+    if (op === "dropVoice") dropping = "";
     const dest = {
       setup: "home",
       addKid: "home",
@@ -2012,6 +2118,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       settings: "home",
       basicSet: "home",
       changePassword: "settings",
+      voiceSet: "settings",
       bindEmail: "emailConfirm",
       removeEmail: "settings",
     };
@@ -2047,7 +2154,11 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
             : "아이 기기에서 새로고침하면 연결이 계속 유지돼요.",
       );
     if (op === "send") warn("아이의 연습 목록에 담았어요.");
-    if (op === "card") warn("편지를 보냈어요.");
+    if (op === "card") warn(data.voice ? "목소리 편지를 보냈어요." : "편지를 보냈어요.");
+    if (op === "sayAloud") warn("목소리를 보냈어요. 이제 ‘말해 봤어요’를 눌러요.");
+    if (op === "voiceSet")
+      warn(s.voice.on ? "목소리 편지를 켰어요. 아이 화면의 가족 우체국에 말하기 버튼이 생겨요." : "목소리 편지를 끄고 보관한 목소리를 모두 지웠어요.");
+    if (op === "dropVoice") warn("목소리를 지웠어요.");
     if (op === "assign") warn("복습을 보냈어요.");
     if (op === "practice") warn("답을 보냈어요.");
   } finally {
@@ -2089,6 +2200,62 @@ document.addEventListener("click", (e) => {
     });
   }
   if (go === "refresh") return send("read");
+  if (go.startsWith("hear-")) {
+    const id = go.slice(5);
+    // Listening changes nothing, so the screen stays as it is.
+    return playVoice(
+      id,
+      async () => {
+        const result = await api({ token, op: "hear", id });
+        // Refused means the letter no longer has a recording.
+        return result.error === "invalid" ? null : result.audio;
+      },
+      (text) => {
+        const place = main.querySelector(`[data-letter="${CSS.escape(id)}"] .audio-status`);
+        if (place) place.textContent = text;
+      },
+    );
+  }
+  if (go.startsWith("drop-")) {
+    dropping = go.slice(5);
+    const place = button.closest("[data-letter]").dataset.letter;
+    render();
+    return main.querySelector(`[data-letter="${CSS.escape(place)}"] ${dropping ? "[data-op=dropVoice]" : "[data-go^=drop-]"}`)?.focus({ preventScroll: true });
+  }
+  if (go === "record") {
+    const { sentence, op, item } = JSON.parse(button.dataset.record);
+    return openRecorder(button.previousElementSibling, {
+      sentence,
+      closed: () => late && render(),
+      send:
+        op &&
+        (async (voice, id) => {
+          const sent = await save(op, { id, voice, ...(item && { item }) });
+          if (!sent && s && !voiceOn()) {
+            render();
+            warn("보호자가 목소리 편지를 껐어요. 글로는 보낼 수 있어요.");
+          }
+          return sent;
+        }),
+    });
+  }
+  if (go.startsWith("about-") || go.startsWith("choose-") || go === "allSentences") {
+    if (go === "allSentences") allSentences = true;
+    else if (go.startsWith("about-")) {
+      about = go.slice(6);
+      chosen = null;
+      allSentences = false;
+    } else {
+      chosen = go.slice(7);
+      // One number per choice: pressing again after a lost reply is still one letter.
+      letterId = crypto.randomUUID();
+      about = Object.keys(situations).find((name) => situations[name][s.role].includes(chosen));
+    }
+    render();
+    const next = main.querySelector(chosen ? "#chosen" : "#sentences");
+    next.focus({ preventScroll: true });
+    return next.scrollIntoView({ block: "nearest" });
+  }
   if (go === "newPair") return send("invite");
   if (go === "start") {
     if (!s.child.diagnosed) return nav("diagnosis");
@@ -2228,6 +2395,7 @@ document.addEventListener("submit", (e) => {
   if (op === "erase") data.confirm = data.confirm.trim();
   if (op === "setup" || op === "addKid") data.consent = fd.has("consent");
   if (op === "addKid") data.basic = fd.has("basic");
+  if (op === "voiceSet") Object.assign(data, { on: true, consent: fd.has("consent") });
   if (op === "basicSet") {
     data.on = fd.has("on");
     // Unchanged on this form means leave it: the child may have moved up since it was opened.

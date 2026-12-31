@@ -1,5 +1,5 @@
 // Family letters have no recordings, so the device's own English voice reads them.
-// Listen, say it yourself, listen again. No microphone and no scoring.
+// Listen, say it yourself, listen again. No scoring; recording is in letters.js.
 let turn = 0;
 
 export function stopSpeaking(synth = globalThis.speechSynthesis) {
@@ -14,6 +14,7 @@ export async function listenAndRepeat(
     Utterance = globalThis.SpeechSynthesisUtterance,
     wait = (ms) => new Promise((done) => setTimeout(done, ms)),
     rate = 0.9,
+    once = false,
     status,
   },
 ) {
@@ -34,15 +35,15 @@ export async function listenAndRepeat(
       synth.speak(line);
     });
   try {
-    status("먼저 들어요.");
+    status(once ? "" : "먼저 들어요.");
     await say();
-    if (mine !== turn) return;
+    if (mine !== turn || once) return;
     status("내 차례! 따라 말해요.");
     await wait(4000);
     if (mine !== turn) return;
     status("한 번 더 들어요.");
     await say();
-    if (mine === turn) status("잘했어요!");
+    if (mine === turn) status("따라 말해 봤나요?");
   } catch {
     if (mine === turn) status("소리를 재생하지 못했어요. 다시 눌러 주세요.");
   }

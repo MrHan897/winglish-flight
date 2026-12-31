@@ -1143,3 +1143,56 @@ footer a {
   color: #a12626;
   font-weight: 700;
 }
+.situations {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  align-items: stretch;
+}
+.situations button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 8px 4px;
+  word-break: keep-all;
+  border: 1.5px solid #dbe0ee;
+  border-radius: 14px;
+  background: white;
+  font-weight: 650;
+}
+.situations span {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.situations [aria-pressed="true"],
+#sentences [aria-pressed="true"] {
+  border-color: var(--blue);
+  background: var(--pale);
+}
+.recorder {
+  scroll-margin: 12px;
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 2px solid var(--blue);
+  border-radius: 14px;
+  color: var(--ink);
+  background: white;
+}
+.recorder strong {
+  font-size: 24px;
+}
+.recorder p {
+  margin: 0;
+  font-weight: 650;
+}
+.recorder > b {
+  font-size: 34px;
+  line-height: 1;
+}
+/* While recording, a plain send button next to it would lose the voice. */
+#chosen:has(.recorder) > :not(.recorder),
+.recorder > b:empty,
+.recorder + button {
+  display: none;
+}

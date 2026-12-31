@@ -37,7 +37,8 @@ export function levels(samples) {
   return out;
 }
 // shortcut: 0.01 is a guess, set it from the values mic-check.html shows on real phones.
-export const isSilent = (samples) => levels(samples).filter((v) => v > 0.01).length < 5;
+// The server takes nothing shorter than 0.3 seconds.
+export const isSilent = (samples) => samples.length < RATE * 0.3 || levels(samples).filter((v) => v > 0.01).length < 5;
 
 export function toBase64(bytes) {
   let text = "";

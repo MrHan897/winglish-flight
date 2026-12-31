@@ -20,9 +20,13 @@ const spot = (v) =>
     v.pending,
     v.basic,
   ]);
+// A recording belongs to its question. Whatever else the guardian did must not throw it away.
+const asked = (v) => v?.question && JSON.stringify([v.question.id, v.question.position]);
 export const replay = (op, before, after) =>
   before?.kid === after.kid &&
-  (op === "card" || (steps.has(op) && Boolean(before) && spot(before) === spot(after)));
+  (op === "card" ||
+    (op === "sayAloud" && Boolean(asked(before)) && asked(before) === asked(after)) ||
+    (steps.has(op) && Boolean(before) && spot(before) === spot(after)));
 
 // What the guardian sees: twice right in a row counts as known. Letter names, letter sounds,
 // words heard and words read are learned apart, so they are shown apart.
