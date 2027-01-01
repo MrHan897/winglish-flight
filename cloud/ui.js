@@ -17,13 +17,14 @@ import { canRecord } from "./voice.js";
 import { clean, enOk, koOk } from "./phrases.js";
 import { applyEnglish, askData, forKid, noDrafts, outdated, sent, teachData, typeAsk, typeLine } from "./drafts.js";
 import { askBox, phraseList, teachBox } from "./phrases-ui.js";
+import { togetherCard } from "./together.js";
 import { mountBasic, leaveBasic, playing, STAGES } from "./basic-ui.js";
 import {
   minimumLength,
   lengthError,
   newPasswordError,
 } from "./password-policy.js";
-import { levels, bands, icons, messages, moods, replies, situations, topics } from "./shared.js?v=23";
+import { levels, bands, icons, messages, moods, replies, situations, topics } from "./shared.js?v=24";
 const isDirect = endpoint === "peer";
 let directMode;
 const phone = isDirect ? null : window.winglishPhone;
@@ -1095,6 +1096,15 @@ function settings() {
       btn("가족 기록 삭제", "erase", "quiet"),
   );
 }
+// A suggestion is extra: a record it cannot read must not keep the front page from opening.
+function together() {
+  if (isDirect) return "";
+  try {
+    return togetherCard(s, lib, icon("volume-2"));
+  } catch {
+    return "";
+  }
+}
 function overview() {
   const o = s.overview;
   const hero = parent()
@@ -1141,10 +1151,10 @@ function overview() {
       `${called(s.child.nickname)}의<br>기초 섬`,
       s.linked ? "보호자 화면을 꺼도<br>아이가 공부할 수 있어요." : "아이 기기를 연결해 보세요.",
     )}
- <div class="flightstrip panel"><div><b>${placedAt()}</b><p>별 ${s.basic.stars}개 · ${s.basic.last ? "마지막 놀이 " + s.basic.last.replaceAll("-", ".") : "아직 놀이 기록이 없어요"}</p></div>${task}</div>
+ ${together()}<div class="flightstrip panel"><div><b>${placedAt()}</b><p>별 ${s.basic.stars}개 · ${s.basic.last ? "마지막 놀이 " + s.basic.last.replaceAll("-", ".") : "아직 놀이 기록이 없어요"}</p></div>${task}</div>
  <nav>${jump("가족 우체국", "mail", "3", mailNews())}${jump("학습 설정", "settings", "cards", "단계 바꾸기 · 기초 섬 끄기")}</nav></section>${nudges}`;
   return `<section class="family-welcome">${hero}
- <div class="flightstrip panel"><div><b>비행기 여행 ${o.completed} / 7</b><progress value="${o.completed}" max="7"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
+ ${together()}<div class="flightstrip panel"><div><b>비행기 여행 ${o.completed} / 7</b><progress value="${o.completed}" max="7"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
  <nav>${jump("가족 우체국", "mail", "3", mailNews())}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>
  ${nudges}`;
 }
@@ -1587,7 +1597,7 @@ function privacy() {
     "개인정보 안내",
     `<p>한 가족이 별명 ‘하늘’·‘바다’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요. 보호자가 켠 아이만 보호자에게 짧은 글로 물어볼 수 있어요.</p>
  <h2>사이트와 학습 기록</h2><p>GitHub Pages는 웹 화면과 음원 파일을 제공합니다. GitHub는 방문자의 IP를 기록할 수 있어요. 가족 기기 연결과 응답은 서울 지역 Supabase 프로젝트에서 처리해요. 서비스 운영을 위해 접속 정보가 처리될 수 있어요.</p>
- <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비상 복구와 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요.</p><h2>복구 이메일 · 선택 사항</h2><p>주소를 등록하면 Supabase Auth가 보호자 이메일로 본인 확인 메일을 보내요. 앱 서버는 인증 계정 번호, 주소 확인값과 일부 가린 주소를 관리하고 아이에게는 보내지 않아요. 학습 설정에서 해제하거나 가족 기록을 지우면 연결된 인증 계정 삭제도 요청해요. 인증을 끝내지 않은 주소는 관리자가 Supabase Auth에서 별도로 삭제할 수 있어요.</p><h2>학습 정보</h2><p> 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요. 가족 우체국에서 고른 문장의 횟수도 세어 성장 기록에 보여 줘요.</p>
+ <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비상 복구와 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요.</p><h2>복구 이메일 · 선택 사항</h2><p>주소를 등록하면 Supabase Auth가 보호자 이메일로 본인 확인 메일을 보내요. 앱 서버는 인증 계정 번호, 주소 확인값과 일부 가린 주소를 관리하고 아이에게는 보내지 않아요. 학습 설정에서 해제하거나 가족 기록을 지우면 연결된 인증 계정 삭제도 요청해요. 인증을 끝내지 않은 주소는 관리자가 Supabase Auth에서 별도로 삭제할 수 있어요.</p><h2>학습 정보</h2><p> 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요. 가족 우체국에서 고른 문장의 횟수도 세어 성장 기록에 보여 줘요. 보호자 첫 화면의 놀이 제안은 학습 기록을 보고 보호자 기기 안에서 골라요. 따로 저장하거나 보내지 않아요.</p>
  ${privacyVoice}
  ${privacyAsk}
  <h2>연결과 삭제</h2><p>자동 로그인을 선택한 보호자와 연결한 아이 기기는 한 대씩 유지해요. 브라우저에 기기 확인용 키와 로그인 정보를 저장해요. 자동 로그인을 끄면 보호자는 현재 탭에서 최대 12시간 동안만 사용할 수 있어요. 보호자 시작 번호는 첫 등록에만, 아이 연결 번호는 5분 안에 한 번만 쓸 수 있어요. 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 40개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요. 보호자가 로그아웃해도 연결된 아이 기기는 계속 이용할 수 있어요.</p>

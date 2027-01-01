@@ -181,6 +181,20 @@ input:not([type="radio"], [type="checkbox"]) {
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.family-welcome .together {
+  display: block;
+  margin: 18px auto 0;
+}
+.together h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.together p {
+  margin: 0 0 10px;
+}
+.together .audio-status {
+  display: block;
+}
 .flightstrip > div {
   flex: 1 1 230px;
 }

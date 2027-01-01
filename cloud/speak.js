@@ -35,6 +35,9 @@ export async function listenAndRepeat(
     if (mine !== turn) return;
     if (!inside()) return status("이 기기에는 영어 목소리가 없어요. 소리 내어 읽어 주세요.");
   }
+  // A Korean voice reading English would teach the wrong sound. An empty list only means not loaded yet.
+  if (synth.getVoices().length && !english().length)
+    return status("이 기기에는 영어 목소리가 없어요. 소리 내어 읽어 주세요.");
   const say = () =>
     new Promise((done, fail) => {
       const line = new Utterance(text);
