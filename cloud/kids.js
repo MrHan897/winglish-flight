@@ -20,11 +20,13 @@ const spot = (v) =>
     v.pending,
     v.basic,
   ]);
+// Each of these names one letter or sentence by its number, so a second time changes nothing.
+const numbered = new Set("card ask teach translate dropAsk dropPhrase".split(" "));
 // A recording belongs to its question. Whatever else the guardian did must not throw it away.
 const asked = (v) => v?.question && JSON.stringify([v.question.id, v.question.position]);
 export const replay = (op, before, after) =>
   before?.kid === after.kid &&
-  (op === "card" ||
+  (numbered.has(op) ||
     (op === "sayAloud" && Boolean(asked(before)) && asked(before) === asked(after)) ||
     (steps.has(op) && Boolean(before) && spot(before) === spot(after)));
 

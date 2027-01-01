@@ -14,13 +14,16 @@ import {
   wording,
 } from "./letters.js";
 import { canRecord } from "./voice.js";
+import { clean, enOk, koOk } from "./phrases.js";
+import { applyEnglish, askData, forKid, noDrafts, outdated, sent, teachData, typeAsk, typeLine } from "./drafts.js";
+import { askBox, phraseList, teachBox } from "./phrases-ui.js";
 import { mountBasic, leaveBasic, playing, STAGES } from "./basic-ui.js";
 import {
   minimumLength,
   lengthError,
   newPasswordError,
 } from "./password-policy.js";
-import { levels, bands, icons, messages, moods, replies, situations, topics } from "./shared.js?v=22";
+import { levels, bands, icons, messages, moods, replies, situations, topics } from "./shared.js?v=23";
 const isDirect = endpoint === "peer";
 let directMode;
 const phone = isDirect ? null : window.winglishPhone;
@@ -149,28 +152,40 @@ let accepted = 0;
 // The sentence being written in the post office.
 let about = "칭찬",
   chosen = null,
+  openPhrase = "",
+  allPhrases = false,
+  forgetting = "",
   allSentences = false,
   letterId = "",
   // News came while a child was recording. Show it once the box is closed.
   late = false,
   dropping = "";
+let drafts = noDrafts(),
+  // The form that was used last. Its messages are shown inside it.
+  near = "";
 const voiceOn = () => s?.role === "child" && s.voice?.on === true && canRecord();
 // A place for the recorder and the button that opens it.
-const recordButton = (label, sentence, op = "", item = "") =>
-  `<div data-recorder></div><button type="button" class="secondary" data-go="record" data-record="${esc(JSON.stringify({ sentence, op, item }))}">${icon("mic")} ${label}</button>`;
+const recordButton = (label, sentence, op = "", what = {}) =>
+  `<div data-recorder></div><button type="button" class="secondary" data-go="record" data-record="${esc(JSON.stringify({ sentence, op, what }))}">${icon("mic")} ${label}</button>`;
 async function save(op, data) {
   const before = accepted;
   await send(op, data);
   return accepted > before;
 }
+const lineAt = (id) => `[data-line="${CSS.escape(id)}"]`;
+const typingElsewhere = () => {
+  const field = main.querySelector("input:focus");
+  return Boolean(field && !field.closest(near));
+};
 function warn(text = "") {
   const inline =
     main.querySelector("#invite-error") ||
-    main.querySelector("[data-phone-warning]:not(details:not([open]) *)");
+    main.querySelector("[data-phone-warning]:not(details:not([open]) *)") ||
+    (near && main.querySelector(near + " [data-note]"));
   if (inline) {
     inline.textContent = text;
     inline.hidden = !text;
-    if (text && inline.id === "invite-error")
+    if (text && (inline.id === "invite-error" || ("note" in inline.dataset && !typingElsewhere())))
       inline.scrollIntoView({ block: "nearest" });
   }
   notice.textContent = text;
@@ -1009,6 +1024,27 @@ function voiceOff() {
     `<p>${called(s.child.nickname)}가 보낸 목소리를 모두 지워요. 되돌릴 수 없어요. 편지 글은 남아요.</p>${act("끄고 모두 지우기", "voiceSet", "primary", { on: false })}${btn("취소", "settings")}`,
   );
 }
+// Off until the guardian has read where a question is kept and what may leave.
+function askSettings() {
+  if (isDirect || !s.ask) return "";
+  const name = called(s.child.nickname);
+  return `<h2>직접 물어보기</h2>${
+    s.ask.on
+      ? `<p>켜져 있어요. ${name}가 “영어로 뭐예요?”라고 물어보면 가족 우체국에서 알려 줄 수 있어요.</p>${btn("직접 물어보기 끄기", "askOff", "quiet")}`
+      : form(
+          "askSet",
+          `<p>아이가 하고 싶은 말을 한국어로 쓰면, 보호자가 보고 영어로 알려 줘요.</p><label class="choice"><input type="checkbox" name="consent" required>${name}가 쓴 글은 서울 서버에 보관하고, 보호자가 번역하기를 누른 글만 Microsoft로 보내는 데 동의해요. 언제든 끌 수 있어요.</label>`,
+          "직접 물어보기 켜기",
+        )
+  }`;
+}
+function askOff() {
+  if (!s.ask?.on) return settings();
+  return solo(
+    "직접 물어보기를 끌까요?",
+    `<p>${called(s.child.nickname)}가 물어보고 기다리는 말을 지워요. 되돌릴 수 없어요. 우리 가족 문장은 남아요.</p>${act("끄기", "askSet", "primary", { on: false })}${btn("취소", "settings")}`,
+  );
+}
 function basicRedo() {
   if (!basicOn()) return settings();
   return solo(
@@ -1039,6 +1075,7 @@ function settings() {
         )) +
       basicSettings() +
       voiceSettings() +
+      askSettings() +
       (isDirect
         ? ""
         : btn(
@@ -1105,10 +1142,10 @@ function overview() {
       s.linked ? "보호자 화면을 꺼도<br>아이가 공부할 수 있어요." : "아이 기기를 연결해 보세요.",
     )}
  <div class="flightstrip panel"><div><b>${placedAt()}</b><p>별 ${s.basic.stars}개 · ${s.basic.last ? "마지막 놀이 " + s.basic.last.replaceAll("-", ".") : "아직 놀이 기록이 없어요"}</p></div>${task}</div>
- <nav>${jump("가족 우체국", "mail", "3", "서로 영어로 마음을 전해요.")}${jump("학습 설정", "settings", "cards", "단계 바꾸기 · 기초 섬 끄기")}</nav></section>${nudges}`;
+ <nav>${jump("가족 우체국", "mail", "3", mailNews())}${jump("학습 설정", "settings", "cards", "단계 바꾸기 · 기초 섬 끄기")}</nav></section>${nudges}`;
   return `<section class="family-welcome">${hero}
  <div class="flightstrip panel"><div><b>비행기 여행 ${o.completed} / 7</b><progress value="${o.completed}" max="7"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
- <nav>${jump("가족 우체국", "mail", "3", "서로 영어로 마음을 전해요.")}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>
+ <nav>${jump("가족 우체국", "mail", "3", mailNews())}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>
  ${nudges}`;
 }
 function diagnosis() {
@@ -1289,15 +1326,17 @@ function growth() {
  )}
  ${card("주간 회상", stat(g.weeks))}${card("월간 회상", stat(g.months))}${talkCard()}</div>`;
 }
+const mailNews = () =>
+  parent() && s.asks?.length ? `<b>물어본 말 ${s.asks.length}개</b>` : "서로 영어로 마음을 전해요.";
 function mail() {
   const labels = messages[s.role];
   const { first, more } = pickList(about, s.role, basicOn());
   const listed = allSentences || more.includes(chosen) ? [...first, ...more] : first;
-  const say = (en) =>
-    `<button type="button" class="secondary" data-say="${esc(en)}">${icon("volume-2")} 듣고 따라 말하기</button><button type="button" class="secondary" data-say="${esc(en)}" data-rate="0.65">천천히</button>`;
+  const say = (en, own) =>
+    `<button type="button" class="secondary"${own ? " data-own" : ""} data-say="${esc(en)}">${icon("volume-2")} 듣고 따라 말하기</button><button type="button" class="secondary"${own ? " data-own" : ""} data-say="${esc(en)}" data-rate="0.65">천천히</button>`;
   const composer = () => {
     const [ko, en] = labels[chosen];
-    return `<article class="letter" id="chosen" tabindex="-1"><strong lang="en">${esc(en)}</strong><span>${ko}</span><div class="row">${say(en)}</div><span role="status" class="audio-status"></span>${voiceOn() ? recordButton("목소리로 보내기", [ko, en], "card", chosen) : ""}${act(voiceOn() ? "그냥 보내기" : "보내기", "card", "primary", { item: chosen, id: letterId })}</article>`;
+    return `<article class="letter" id="chosen" tabindex="-1"><strong lang="en">${esc(en)}</strong><span>${ko}</span><div class="row">${say(en)}</div><span role="status" class="audio-status"></span>${voiceOn() ? recordButton("목소리로 보내기", [ko, en], "card", { item: chosen }) : ""}${act(voiceOn() ? "그냥 보내기" : "보내기", "card", "primary", { item: chosen, id: letterId })}</article>`;
   };
   const q = s.challenge;
   const ask = q
@@ -1359,6 +1398,15 @@ function mail() {
      )
      .join("")}${listed.length < first.length + more.length ? btn("더 보기", "allSentences", "quiet") : ""}</div>${chosen && listed.includes(chosen) ? composer() : ""}`,
  )}
+ ${askBox(s, drafts.ask)}${teachBox(s, drafts)}
+ ${phraseList(s, {
+   open: openPhrase,
+   all: allPhrases,
+   forgetting,
+   letterId,
+   say,
+   record: ({ id, ko, en }) => (voiceOn() ? recordButton("목소리로 보내기", [ko, en], "card", { phrase: id }) : ""),
+ })}
  ${card(
    "주고받은 편지",
    (s.letters ?? s.cards)
@@ -1373,7 +1421,7 @@ function mail() {
            : c.voice
              ? "<small>목소리는 7일이 지나 들을 수 없어요.</small>"
              : "";
-       return `<article class="letter" data-letter="${esc(c.id)}"><small>${c.from === "parent" ? "보호자" : s.child.nickname} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${esc(ko)}${voice}<div class="row">${say(en)}</div><span role="status" class="audio-status"></span>${!fromMe && voiceOn() ? recordButton("말하고 내 소리 듣기", [ko, en]) : ""}${answers.length ? `<div class="row" role="group" aria-label="답하기"><b>답하기</b>${answers.map((key) => btn(labels[key][0], "choose-" + key)).join("")}${parent() ? btn("다른 말 고르기", "about-" + about, "quiet") : ""}</div>` : ""}</article>`;
+       return `<article class="letter" data-letter="${esc(c.id)}"><small>${c.from === "parent" ? "보호자" : s.child.nickname} · ${c.day}</small><strong lang="en">${esc(en)}</strong>${esc(ko)}${voice}<div class="row">${say(en, Boolean(c.text))}</div><span role="status" class="audio-status"></span>${!fromMe && voiceOn() ? recordButton("말하고 내 소리 듣기", [ko, en]) : ""}${answers.length ? `<div class="row" role="group" aria-label="답하기"><b>답하기</b>${answers.map((key) => btn(labels[key][0], "choose-" + key)).join("")}${parent() ? btn("다른 말 고르기", "about-" + about, "quiet") : ""}</div>` : ""}</article>`;
      })
      .join("") || "<p>가족에게 첫 인사를 보내 보세요.</p>",
  )}
@@ -1520,6 +1568,8 @@ function sources() {
 }
 const privacyVoice = `<h2>목소리 편지 · 선택 사항</h2><p>보호자가 켠 아이만 쓸 수 있고 처음에는 꺼져 있어요. 아이가 말하기를 누를 때만 마이크를 켜고, 끝나면 바로 꺼요. 보내지 않은 녹음은 기기 밖으로 나가지 않아요. 아이가 보내기를 누른 목소리만 서울 지역 서버에 보관하고, 보호자와 그 아이만 들을 수 있어요. 발음 점수를 매기거나 음성 분석 회사에 보내지 않아요.</p>
  <p>목소리는 7일이 지나면 들을 수 없고 서버에서 지워요. 아이마다 최근 20개까지만 두어요. 보호자는 하나씩 지울 수 있고, 기능을 끄면 그 아이의 목소리를 모두 지워요. 가족 기록을 삭제하면 목소리도 함께 지워요. 가족이 1주일 넘게 앱을 쓰지 않으면 서버가 쉴 수 있어요. 그동안에는 지우는 일도 멈추고, 서버가 다시 켜진 뒤에 지워요. 이름, 학교, 주소는 말하지 않도록 도와주세요.</p>`;
+const privacyAsk = `<h2>직접 물어보기와 번역 · 선택 사항</h2><p>보호자가 켠 아이만 쓸 수 있고 처음에는 꺼져 있어요. 아이가 한국어로 쓴 짧은 글은 서울 지역 서버에 보관하고, 보호자와 그 아이만 볼 수 있어요. 기다리는 말은 30일이 지난 뒤 앱에서 무언가 저장할 때 지워요. 보호자가 알려 준 우리 가족 문장은 보호자가 지울 때까지 남고, 편지로 보낸 글은 최대 30일 남아요. 기능을 끄면 기다리는 말을 지워요.</p>
+ <p>아이가 쓴 글은 저절로 밖으로 나가지 않아요. 보호자가 번역하기를 누른 글만 Microsoft Translator로 보내고, 일본이나 동남아시아에 있는 서버에서 처리해요. Microsoft는 번역하려고 보낸 글을 저장하지 않는다고 밝히고 있어요. 별명이나 학습 기록은 함께 보내지 않아요. 가족이 쓴 문장은 기기 안에 있는 목소리로만 읽어요. 이름, 학교, 주소는 보호자가 지운 뒤에 번역해 주세요.</p>`;
 function privacy() {
   if (isDirect)
     return solo(
@@ -1535,10 +1585,11 @@ function privacy() {
 
   return solo(
     "개인정보 안내",
-    `<p>한 가족이 별명 ‘하늘’·‘바다’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요.</p>
+    `<p>한 가족이 별명 ‘하늘’·‘바다’로 연습해요. 아이의 실제 이름, 이메일, 생년월일, 학교, 위치는 입력하지 마세요. 자유 채팅이나 자동 발음 평가는 없어요. 보호자가 켠 아이만 보호자에게 짧은 글로 물어볼 수 있어요.</p>
  <h2>사이트와 학습 기록</h2><p>GitHub Pages는 웹 화면과 음원 파일을 제공합니다. GitHub는 방문자의 IP를 기록할 수 있어요. 가족 기기 연결과 응답은 서울 지역 Supabase 프로젝트에서 처리해요. 서비스 운영을 위해 접속 정보가 처리될 수 있어요.</p>
  <p>비밀번호는 서버에서 확인용 값으로 변환해 저장해요. 앱은 비밀번호 원문을 학습 기록이나 기기 저장소에 보관하지 않아요. 보호자 전용 열쇠는 비상 복구와 가족 기록 삭제에 쓰며 별도의 암호화 보관함에 보관해요.</p><h2>복구 이메일 · 선택 사항</h2><p>주소를 등록하면 Supabase Auth가 보호자 이메일로 본인 확인 메일을 보내요. 앱 서버는 인증 계정 번호, 주소 확인값과 일부 가린 주소를 관리하고 아이에게는 보내지 않아요. 학습 설정에서 해제하거나 가족 기록을 지우면 연결된 인증 계정 삭제도 요청해요. 인증을 끝내지 않은 주소는 관리자가 Supabase Auth에서 별도로 삭제할 수 있어요.</p><h2>학습 정보</h2><p> 학습 기록에는 동의 날짜, 학년대, 난이도, 관심사, 학습 진행, 선택한 표현과 정답 여부, 힌트와 복습 일정을 저장해요. 제출한 단어는 채점에만 사용해요. 입력 중인 답은 이 브라우저 탭에만 남겨요. 가족 우체국에서 고른 문장의 횟수도 세어 성장 기록에 보여 줘요.</p>
  ${privacyVoice}
+ ${privacyAsk}
  <h2>연결과 삭제</h2><p>자동 로그인을 선택한 보호자와 연결한 아이 기기는 한 대씩 유지해요. 브라우저에 기기 확인용 키와 로그인 정보를 저장해요. 자동 로그인을 끄면 보호자는 현재 탭에서 최대 12시간 동안만 사용할 수 있어요. 보호자 시작 번호는 첫 등록에만, 아이 연결 번호는 5분 안에 한 번만 쓸 수 있어요. 가족 대화·카드는 최대 30일 동안 표시하고 이후 저장할 때 정리해요. 최근 편지 40개를 볼 수 있어요. 기기를 공유한다면 사용 후 로그아웃해 주세요. 보호자가 로그아웃해도 연결된 아이 기기는 계속 이용할 수 있어요.</p>
  <p>보호자는 연결 관리에서 아이 기기를 끊고, 학습 설정에서 학습 기록과 연결을 모두 삭제할 수 있어요. 다시 시작할 때 쓰는 보호자 열쇠는 프로젝트의 Vault에 유지해요. 기존 기기와 PC판의 데이터는 자동으로 옮기지 않아요.</p>${btn("홈으로", "home")}`,
   );
@@ -1551,7 +1602,7 @@ function render() {
   closeRecorder();
   if (screen !== "mail") {
     forgetVoice();
-    dropping = "";
+    dropping = forgetting = "";
   }
   if (screen !== "mail" && !playing()) stopSpeaking();
   const route = (name, t) =>
@@ -1611,6 +1662,7 @@ function render() {
                 settings,
                 basicRedo: isDirect ? settings : basicRedo,
                 voiceOff: isDirect ? settings : voiceOff,
+                askOff: isDirect ? settings : askOff,
                 erase: settings,
                 ...(!isDirect
                   ? {
@@ -1707,6 +1759,8 @@ function clear() {
   finished = "";
   storyReply = "";
   selected = null;
+  openPhrase = "";
+  drafts = noDrafts();
   setKid(1);
   put(todayKey, "");
   put(tempKey, "", tab);
@@ -1751,6 +1805,10 @@ const errors = {
   server: "가족 서버와 연결할 수 없어요. 잠시 후 다시 확인해 주세요.",
   invalid:
     "지금은 진행할 수 없어요. 입력 내용과 평일·주말 일정을 확인해 주세요.",
+  words: "긴 숫자나 주소는 빼고 짧게 써 주세요.",
+  askFull: "엄마 아빠가 먼저 볼 때까지 기다려 주세요.",
+  phraseFull: "우리 가족 문장 30개가 찼어요. 안 쓰는 문장을 지워 주세요.",
+  translateLimit: "오늘은 번역을 다 썼어요. 영어를 직접 써도 돼요.",
   retry: "천천히 다시 읽고 다른 문장을 골라 보세요.",
   stale:
     "다른 화면에서 기록이 바뀌었어요. 최신 기록을 불러왔어요. 다시 눌러 주세요.",
@@ -1885,6 +1943,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
         const fresh = await api({ token, op: "read" });
         if (fresh.role) {
           s = fresh;
+          drafts = forKid(drafts, old, s);
           if (!silent && !data.rebased && replay(op, old, fresh)) {
             busy = false;
             return await send(op, { ...data, rebased: true });
@@ -1900,6 +1959,16 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
             btn("이 기기에서 나가기", "exit"),
         );
       }
+      // The guardian turned asking off or removed the sentence a moment ago.
+      const goneNow =
+        result.error === "invalid" &&
+        ((op === "translate" && noEnglish) ||
+          (op === "ask" && !s?.ask?.on && "보호자가 물어보기를 껐어요.") ||
+          (data.phrase &&
+            !s?.phrases?.some((p) => p.id === data.phrase) &&
+            "보호자가 지운 문장이에요. 다른 문장을 골라 주세요."));
+      if (goneNow && op !== "translate" && !recording()) render();
+      if (silent) near = "";
       if (
         op === "setup" &&
         parent() &&
@@ -1918,7 +1987,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
               result.error === "auth" &&
               !["login", "erase"].includes(op)
             ? "이 기기의 연결이 종료됐어요. 보호자는 비밀번호로 로그인하고 아이는 새 번호로 연결해 주세요."
-            : errors[result.error] || errors.server,
+            : goneNow || errors[result.error] || errors.server,
       );
       return;
     }
@@ -1961,7 +2030,13 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
     if (result.code) code = result.code;
     if (!result.until || result.pictures) code = "";
     s = result;
-    if (!silent) accepted++;
+    drafts = forKid(drafts, old, s);
+    if (!silent) {
+      accepted++;
+      near = "";
+    }
+    // The answer goes into one field. Nothing else on the screen changes.
+    if (op === "translate") return;
     // A single submit after the email callback. Keep the grade and the
     // guardian's consent out of the login payload. Re-read the signed session
     // before creating a child profile; never replay a password or email.
@@ -2098,7 +2173,12 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       selected = null;
     }
     if (op === "story") selected = null;
-    if (op === "card") chosen = null;
+    if (op === "card") {
+      chosen = null;
+      openPhrase = "";
+    }
+    sent(drafts, op, data);
+    if (op === "dropPhrase") openPhrase = forgetting = "";
     if (["voiceSet", "dropVoice"].includes(op)) forgetVoice();
     if (op === "dropVoice") dropping = "";
     const dest = {
@@ -2119,6 +2199,7 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       basicSet: "home",
       changePassword: "settings",
       voiceSet: "settings",
+      askSet: "settings",
       bindEmail: "emailConfirm",
       removeEmail: "settings",
     };
@@ -2155,6 +2236,11 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       );
     if (op === "send") warn("아이의 연습 목록에 담았어요.");
     if (op === "card") warn(data.voice ? "목소리 편지를 보냈어요." : "편지를 보냈어요.");
+    if (op === "ask") warn("물어봤어요. 엄마 아빠가 알려 주면 ‘우리 가족 문장’에 나와요.");
+    if (op === "teach") warn(data.send ? "보냈어요. ‘우리 가족 문장’에도 담았어요." : "아이에게 알려 줬어요.");
+    if (op === "dropPhrase") warn("문장을 지웠어요.");
+    if (op === "askSet")
+      warn(s.ask.on ? "직접 물어보기를 켰어요. 아이 화면의 가족 우체국에 물어보는 칸이 생겨요." : "직접 물어보기를 끄고 기다리는 말을 지웠어요.");
     if (op === "sayAloud") warn("목소리를 보냈어요. 이제 ‘말해 봤어요’를 눌러요.");
     if (op === "voiceSet")
       warn(s.voice.on ? "목소리 편지를 켰어요. 아이 화면의 가족 우체국에 말하기 버튼이 생겨요." : "목소리 편지를 끄고 보관한 목소리를 모두 지웠어요.");
@@ -2168,6 +2254,50 @@ async function send(op, data = {}, silent = false, firstGrade = null) {
       main.setAttribute("aria-busy", "false");
     }
   }
+}
+const koreanRule = "한국어로 40자까지 써 주세요. 그림 글자, 긴 숫자, 인터넷 주소는 쓸 수 없어요.";
+const noEnglish = "지금은 번역할 수 없어요. 영어를 직접 써도 돼요.";
+// Keep what is typed at one desk, so that drawing the screen again loses nothing.
+function readLine(form) {
+  const { ko, en } = form.elements;
+  return (form.dataset.line = typeLine(drafts, form.dataset.line, ko.value, en.value));
+}
+function showLine(form) {
+  const line = drafts.lines[form.dataset.line],
+    empty = !clean(line.en);
+  form.querySelector("[data-changed]").hidden = !outdated(line);
+  form.querySelector(".primary").disabled = empty;
+  const listen = form.querySelector("[data-say]");
+  listen.disabled = empty;
+  listen.dataset.say = line.en;
+}
+// The only place where a sentence is sent out to be translated.
+async function translate(form) {
+  const id = readLine(form);
+  const { ko: text, en } = drafts.lines[id];
+  const ko = clean(text);
+  near = lineAt(id);
+  if (!koOk(ko)) return warn(koreanRule);
+  const asked = save("translate", { ko });
+  warn("번역하고 있어요.");
+  if (!(await asked)) return;
+  const { english } = s;
+  delete s.english;
+  const how = applyEnglish(drafts, id, { ko, en }, english);
+  if (how === "gone") return;
+  near = lineAt(id);
+  // Drawing the screen would take the cursor from someone writing at another desk.
+  const writing = typingElsewhere();
+  if (!writing) render();
+  const desk = main.querySelector(near);
+  if (how === "ok" && desk) {
+    desk.elements.en.value = english;
+    showLine(desk);
+  }
+  warn(how === "none" ? noEnglish : how === "changed" ? "그사이 글이 바뀌었어요. 번역하기를 다시 눌러 주세요." : "");
+  if (writing || !desk) return;
+  desk.elements.en.focus({ preventScroll: true });
+  desk.elements.en.scrollIntoView({ block: "center" });
 }
 document.addEventListener("click", (e) => {
   const button = e.target.closest("button");
@@ -2194,7 +2324,7 @@ document.addEventListener("click", (e) => {
     // The screen changes only once the server has answered for the other child.
     return send("read", { kid: next }).then(() => {
       if (s?.kid !== next) return;
-      code = finished = storyReply = "";
+      code = finished = storyReply = openPhrase = "";
       selected = null;
       nav("home");
     });
@@ -2223,23 +2353,49 @@ document.addEventListener("click", (e) => {
     return main.querySelector(`[data-letter="${CSS.escape(place)}"] ${dropping ? "[data-op=dropVoice]" : "[data-go^=drop-]"}`)?.focus({ preventScroll: true });
   }
   if (go === "record") {
-    const { sentence, op, item } = JSON.parse(button.dataset.record);
+    const { sentence, op, what } = JSON.parse(button.dataset.record);
     return openRecorder(button.previousElementSibling, {
       sentence,
+      own: Boolean(what.phrase),
       closed: () => late && render(),
       send:
         op &&
         (async (voice, id) => {
-          const sent = await save(op, { id, voice, ...(item && { item }) });
-          if (!sent && s && !voiceOn()) {
+          const sent = await save(op, { id, voice, ...what });
+          const gone = what.phrase && !s?.phrases?.some((p) => p.id === what.phrase);
+          if (!sent && s && (gone || !voiceOn())) {
             render();
-            warn("보호자가 목소리 편지를 껐어요. 글로는 보낼 수 있어요.");
+            if (!voiceOn()) warn("보호자가 목소리 편지를 껐어요. 글로는 보낼 수 있어요.");
           }
           return sent;
         }),
     });
   }
+  if (go === "ownLine") {
+    delete drafts.lines[drafts.ownId];
+    drafts.ownId = drafts.ownId ? "" : crypto.randomUUID();
+    render();
+    return main.querySelector(`[data-line="${drafts.ownId}"] [name=ko]`)?.focus();
+  }
+  if (go === "translate") return translate(button.form);
+  if (go.startsWith("forget-")) {
+    forgetting = go.slice(7);
+    render();
+    return main.querySelector("#chosen")?.focus({ preventScroll: true });
+  }
+  if (go.startsWith("phrase-") || go === "allPhrases") {
+    forgetting = "";
+    if (go === "allPhrases") allPhrases = true;
+    openPhrase = go === "allPhrases" || go.slice(7) === openPhrase ? "" : go.slice(7);
+    chosen = null;
+    letterId = crypto.randomUUID();
+    render();
+    const next = main.querySelector(openPhrase ? "#chosen" : "#phrases");
+    next.focus({ preventScroll: true });
+    return next.scrollIntoView({ block: "nearest" });
+  }
   if (go.startsWith("about-") || go.startsWith("choose-") || go === "allSentences") {
+    openPhrase = "";
     if (go === "allSentences") allSentences = true;
     else if (go.startsWith("about-")) {
       about = go.slice(6);
@@ -2395,7 +2551,26 @@ document.addEventListener("submit", (e) => {
   if (op === "erase") data.confirm = data.confirm.trim();
   if (op === "setup" || op === "addKid") data.consent = fd.has("consent");
   if (op === "addKid") data.basic = fd.has("basic");
-  if (op === "voiceSet") Object.assign(data, { on: true, consent: fd.has("consent") });
+  if (op === "ask") {
+    near = '[data-op="ask"]';
+    if (!koOk(clean(data.ko))) return warn(koreanRule);
+    if (data.ko !== drafts.ask) typeAsk(drafts, data.ko);
+    Object.assign(data, askData(drafts));
+  }
+  if (op === "teach") {
+    const id = readLine(e.target),
+      line = drafts.lines[id];
+    near = lineAt(id);
+    if (!koOk(clean(line.ko))) return warn(koreanRule);
+    if (!enOk(clean(line.en))) return warn("영어로 80자까지 써 주세요. 그림 글자, 긴 숫자, 인터넷 주소는 쓸 수 없어요.");
+    if (outdated(line)) {
+      line.translated = clean(line.ko);
+      showLine(e.target);
+      return warn("한국어가 바뀌었어요. 영어가 맞으면 한 번 더 눌러 주세요.");
+    }
+    Object.assign(data, teachData(drafts, id));
+  }
+  if (["voiceSet", "askSet"].includes(op)) Object.assign(data, { on: true, consent: fd.has("consent") });
   if (op === "basicSet") {
     data.on = fd.has("on");
     // Unchanged on this form means leave it: the child may have moved up since it was opened.
@@ -2423,6 +2598,14 @@ main.addEventListener("change", (e) => {
   if (e.target.id === "invite-file") readInviteFile(e.target);
 });
 main.addEventListener("input", (e) => {
+  if (e.target.dataset.draft === "line") {
+    readLine(e.target.form);
+    showLine(e.target.form);
+  }
+  if (e.target.dataset.draft === "ask") {
+    typeAsk(drafts, e.target.value);
+    main.querySelector("[data-count]").textContent = [...e.target.value].length + "/40";
+  }
   if (e.target.id === "invite-number") {
     warn();
     checkInvite(e.target);

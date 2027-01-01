@@ -1,6 +1,6 @@
 // The family post office: which sentences to show, and the box where a child
 // records, listens, and only then chooses to send.
-import { easy, messages, situations } from "./shared.js?v=22"; // same number as ui.js
+import { easy, messages, situations } from "./shared.js?v=23"; // same number as ui.js
 import { listenAndRepeat, stopSpeaking } from "./speak.js";
 import { MAX_SECONDS, record, toBase64, toWav } from "./voice.js";
 
@@ -28,7 +28,7 @@ export const recording = () => Boolean(box);
 export const closeRecorder = () => box?.close();
 
 // Without `send` the child only listens to their own voice. `closed` runs once the box is gone.
-export function openRecorder(root, { sentence: [ko, en], send, closed }) {
+export function openRecorder(root, { sentence: [ko, en], own, send, closed }) {
   closeRecorder();
   const player = new Audio();
   const mine = { close };
@@ -73,7 +73,7 @@ export function openRecorder(root, { sentence: [ko, en], send, closed }) {
   }
   function original() {
     quiet();
-    listenAndRepeat(en, { once: true, status: (text) => box === mine && (note.textContent = text) });
+    listenAndRepeat(en, { once: true, own, status: (text) => box === mine && (note.textContent = text) });
   }
   function ready(message, label = "🎤 말하기") {
     show(message, [label, "primary", start], ["🔊 원래 소리", "secondary", original], ["닫기", "secondary", close]);

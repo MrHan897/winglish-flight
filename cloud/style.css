@@ -146,7 +146,9 @@ input:not([type="radio"], [type="checkbox"]) {
   color: var(--deep);
   background: var(--pale);
 }
-#notice {
+#notice,
+[data-note],
+[data-changed] {
   padding: 14px 20px;
   background: #fff7d8;
   color: #695127;
@@ -1165,9 +1167,13 @@ footer a {
   line-height: 1.2;
 }
 .situations [aria-pressed="true"],
-#sentences [aria-pressed="true"] {
+#sentences [aria-pressed="true"],
+#phrases [aria-pressed="true"] {
   border-color: var(--blue);
   background: var(--pale);
+}
+#phrases .letter {
+  flex: 1 1 100%;
 }
 .recorder {
   scroll-margin: 12px;
