@@ -1,4 +1,4 @@
-import { lib, endpoint } from "./library.js";
+import { lib, endpoint } from "./library.js?v=25";
 import { mountInstallCard, keepsAway } from "./install.js";
 import { stopSpeaking } from "./speak.js";
 import { asking, called, known, replay } from "./kids.js";
@@ -17,14 +17,14 @@ import { canRecord } from "./voice.js";
 import { clean, enOk, koOk } from "./phrases.js";
 import { applyEnglish, askData, forKid, noDrafts, outdated, sent, teachData, typeAsk, typeLine } from "./drafts.js";
 import { askBox, phraseList, teachBox } from "./phrases-ui.js";
-import { togetherCard } from "./together.js";
+import { togetherCard } from "./together.js?v=25";
 import { mountBasic, leaveBasic, playing, STAGES } from "./basic-ui.js";
 import {
   minimumLength,
   lengthError,
   newPasswordError,
 } from "./password-policy.js";
-import { levels, bands, icons, messages, moods, replies, situations, topics } from "./shared.js?v=24";
+import { levels, bands, icons, messages, moods, replies, situations, topics } from "./shared.js?v=25";
 const isDirect = endpoint === "peer";
 let directMode;
 const phone = isDirect ? null : window.winglishPhone;
@@ -929,7 +929,7 @@ function guest() {
       "아이 기기 연결",
       `<p>보호자 화면에서 만든 8자리 번호를 5분 안에 입력해요.${isDirect ? "" : " 연결한 뒤에는 같은 브라우저에서 바로 공부할 수 있어요."}</p>${form("join", '<label>연결 번호<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="0000 0000" maxlength="9" required></label>' + (isDirect ? '<label class="choice"><input type="checkbox" name="consent" required>보호자와 함께 두 기기 연결에 동의해요. PeerJS가 연결을 돕고 기기 간에 학습 내용이 전달돼요.</label>' : ""), "연결 요청")}${btn("처음으로", "home")}`,
     );
-  return `<section class="family-welcome">${lead("비행기 여행 · 7개 미션", "우리 가족의<br>영어 여행", "평일엔 듣고 말하고,<br>주말엔 배운 단어를 떠올려요.")}
+  return `<section class="family-welcome">${lead(`여행 미션 · ${lib.lessons.length}개`, "우리 가족의<br>영어 여행", "평일엔 듣고 말하고,<br>주말엔 배운 단어를 떠올려요.")}
  <nav>${jump(isDirect && !directMode.existing() ? "보호자 시작" : "보호자 로그인", "login", "3", isDirect ? "아이와 연결하고 응원을 보내요." : "아이와 연결하고 학습 기록을 봐요.")}${jump("아이 기기 연결", "join", "7", "보호자가 만든 번호를 입력해요.")}</nav>
  <p class="welcome-notice">${icon("lock-keyhole")}${isDirect ? "두 기기에서 같은 주소를 여세요. 연결 중에는 보호자 화면을 켜 두세요." : "연결 후엔 보호자 화면을 꺼도 아이가 혼자 공부할 수 있어요."}</p></section>`;
 }
@@ -1154,7 +1154,7 @@ function overview() {
  ${together()}<div class="flightstrip panel"><div><b>${placedAt()}</b><p>별 ${s.basic.stars}개 · ${s.basic.last ? "마지막 놀이 " + s.basic.last.replaceAll("-", ".") : "아직 놀이 기록이 없어요"}</p></div>${task}</div>
  <nav>${jump("가족 우체국", "mail", "3", mailNews())}${jump("학습 설정", "settings", "cards", "단계 바꾸기 · 기초 섬 끄기")}</nav></section>${nudges}`;
   return `<section class="family-welcome">${hero}
- ${together()}<div class="flightstrip panel"><div><b>비행기 여행 ${o.completed} / 7</b><progress value="${o.completed}" max="7"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
+ ${together()}<div class="flightstrip panel"><div><b>여행 미션 ${o.completed} / ${lib.lessons.length}</b><progress value="${o.completed}" max="${lib.lessons.length}"></progress><p>이번 주 ${o.week_count}단어 · 오늘 복습 ${o.due_count}단어</p></div>${task}</div>
  <nav>${jump("가족 우체국", "mail", "3", mailNews())}${jump("함께 말하기", "team", "talk", "번갈아 대화하고 메달을 모아요.")}${parent() ? jump("여행 영어", "story", "7", "연습할 표현을 아이에게 보내요.") + jump("학습 설정", "settings", "cards", bands[s.child.grade_band] + " · " + levels[s.child.level]) : jump("여행 영어", "story", "7", "윙고와 공항에서 대화해요.") + jump("단어 보관함", "words", "cards", "내 단어를 듣고 연습해요.")}</nav></section>
  ${nudges}`;
 }
@@ -1220,7 +1220,7 @@ function question() {
       : q.section === "weekly"
         ? "exam"
         : "headphones";
-  return `<section class="split"><div class="visual">${pic(q.picture || scene || "pilot")}<b>${esc(q.scene || q.situation || "비행기 여행")}</b></div>
+  return `<section class="split"><div class="visual">${pic(q.picture || scene || "pilot")}<b>${esc(q.scene || q.situation || "여행 미션")}</b></div>
  <section class="panel stack"><div class="line"><b>${{ diagnosis: "시작 수준 확인", mission: "오늘 미션", weekly: "주간 시험", monthly: "월간 점검" }[q.section]}</b>${q.position + 1} / ${q.count}</div>
  <progress max="${q.count}" value="${q.position + 1}"></progress><h1>${esc(q.prompt)}</h1>
  ${q.english ? `<strong class="english" lang="en">${esc(q.english)}</strong>` : ""}${q.translation ? `<p>${esc(q.translation)}</p>` : ""}
@@ -1385,11 +1385,11 @@ function mail() {
     reviewBox +=
       form(
         "practice",
-        `<label>‘${lib.words[word]}’를 영어로 써요.<input name="value" required maxlength="40" autocomplete="off" spellcheck="false"></label>`,
+        `<label>영어로 써 보세요: ${lib.words[word]}<input name="value" required maxlength="40" autocomplete="off" spellcheck="false"></label>`,
         "답 보내기",
       ) +
       (r.hinted
-        ? `<b>첫 글자는 ${word[0].toUpperCase()}예요.</b>`
+        ? `<b>첫 글자: ${word[0].toUpperCase()}</b>`
         : act("힌트 보기", "assist", "secondary"));
   }
   return `<h1>가족 우체국</h1><div class="grid">

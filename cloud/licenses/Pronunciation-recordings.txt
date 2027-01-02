@@ -115,6 +115,114 @@ wing — Dvortygirl — CC BY-SA 3.0
 https://commons.wikimedia.org/wiki/File:En-us-wing.ogg
 https://creativecommons.org/licenses/by-sa/3.0/
 
+lion — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-lion.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+tiger — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-tiger.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+animal — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-animal.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+giraffe — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-giraffe.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+tall — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-tall.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+big — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-big.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+elephant — Muke Tever — Public domain
+https://commons.wikimedia.org/wiki/File:En-us-elephant.ogg
+https://commons.wikimedia.org/wiki/File:En-us-elephant.ogg
+
+monkey — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-monkey.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+hungry — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-hungry.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+eat — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-eat.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+banana — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-banana.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+rabbit — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-rabbit.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+ear — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-ear.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+long — Muke — Public domain
+https://commons.wikimedia.org/wiki/File:En-us-long.ogg
+https://commons.wikimedia.org/wiki/File:En-us-long.ogg
+
+tail — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-tail.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+penguin — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-penguin.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+swim — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-swim.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+fish — Dvortygirl — Public domain
+https://commons.wikimedia.org/wiki/File:En-us-fish.ogg
+https://commons.wikimedia.org/wiki/File:En-us-fish.ogg
+
+fast — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-fast.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+quiet — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-quiet.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+bear — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-bear.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+sleep — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-sleep.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+baby — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-baby.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+photo — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-photo.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+bird — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-bird.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
+fly — Dvortygirl — Public domain
+https://commons.wikimedia.org/wiki/File:En-us-fly.ogg
+https://commons.wikimedia.org/wiki/File:En-us-fly.ogg
+
+mother — Dvortygirl — CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-mother.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+
 Charles Kelly — original, unmodified MP3 recordings
 
 The 48kbps MP3 Files of English Sentences from Tatoeba.org (https://www.manythings.org/tatoeba/) by Charles Kelly (https://aitech.ac.jp/~ckelly/) are licensed under the Creative Commons Attribution-NonCommercial-NoDerivs 3.0 Unported license (https://creativecommons.org/licenses/by-nc-nd/3.0/). The sentences come from the Tatoeba Project (https://tatoeba.org/) and are licensed under the Creative Commons Attribution 2.0 France License (https://creativecommons.org/licenses/by/2.0/fr/). See Tatoeba’s terms of use (https://tatoeba.org/en/terms_of_use).
@@ -239,3 +347,38 @@ What is your seat number?
 Would you like a blanket?
 Would you like some ice?
 Yes, please.
+zoo
+I want to see the lion.
+The tiger is sleeping.
+We are at the zoo.
+What animal is it?
+The giraffe is tall.
+The tree is tall.
+It is a big bear.
+The elephant is big.
+Is the monkey hungry?
+I am hungry.
+Monkeys eat fruit.
+I have a banana.
+The rabbit has long ears.
+This is my ear.
+It is a long line.
+The dog has a tail.
+The penguin can swim fast.
+I can swim.
+The fish is small.
+I can run fast.
+Please be quiet.
+The bear is brown.
+I sleep at night.
+The baby is cute.
+Can I take a photo?
+The bird is singing.
+Birds can fly.
+This is my mother.
+What do you want to see?
+Which animal is tall?
+Look at the monkey!
+Tell me about the rabbit.
+What can the penguin do?
+The baby bear is sleeping.

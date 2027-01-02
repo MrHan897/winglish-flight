@@ -1,6 +1,6 @@
 // The family post office: which sentences to show, and the box where a child
 // records, listens, and only then chooses to send.
-import { easy, messages, situations } from "./shared.js?v=24"; // same number as ui.js
+import { easy, messages, situations } from "./shared.js?v=25"; // same number as ui.js
 import { listenAndRepeat, stopSpeaking } from "./speak.js";
 import { MAX_SECONDS, record, toBase64, toWav } from "./voice.js";
 
